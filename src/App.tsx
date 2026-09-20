@@ -40,7 +40,7 @@ export default function App() {
   const [theme, setThemeState] = useState<Theme>(loadTheme)
   const [sidebar, setSidebar] = useState(true)
   const [sideW, setSideW] = useState(260)
-  const [panelH, setPanelH] = useState(260)
+  const [panelH, setPanelH] = useState(170)
   const [filesH, setFilesH] = useState(200)
   const [scmH, setScmH] = useState(260)
   const [scmOpen, setScmOpen] = useState(true)
@@ -68,6 +68,8 @@ export default function App() {
   const startRef = useRef<Snapshot | null>(null)
   const doneRef = useRef(false)
   const announced = useRef(false)
+  const latchRef = useRef<boolean[]>((() => { try { return JSON.parse(localStorage.getItem('lg.latch') || '[]') } catch { return [] } })())
+  const commandsRef = useRef<string[]>((() => { try { return JSON.parse(localStorage.getItem('lg.cmds') || '[]') } catch { return [] } })())
 
   const saved = useRef(new Map<string, string>())
   const initial = useRef(new Map<string, string>())
@@ -94,7 +96,17 @@ export default function App() {
     const start = startRef.current
     if (!lvl || !start) return { done: false, states: [] as boolean[] }
     const now = await takeSnapshot()
-    const states = lvl.goals.map(g => { try { return g.test(now, start) } catch { return false } })
+    now.commands = commandsRef.current
+    // a goal that has passed stays checked for the rest of the level
+    const latch = latchRef.current
+    let changed = false
+    const states = lvl.goals.map((g, i) => {
+      let ok = false
+      try { ok = g.test(now, start) } catch { /* treat as unmet */ }
+      if (ok && !latch[i]) { latch[i] = true; changed = true }
+      return ok || !!latch[i]
+    })
+    if (changed) store('lg.latch', JSON.stringify(latch))
     const done = states.every(Boolean)
     doneRef.current = done
     setGoalState(states); setLevelDone(done)
@@ -189,6 +201,8 @@ export default function App() {
     await (pfs as any).flush?.()
     startRef.current = await takeSnapshot()
     levelIdxRef.current = i; announced.current = false; doneRef.current = false
+    commandsRef.current = []; store('lg.cmds', '[]')
+    latchRef.current = []; store('lg.latch', '[]')
     setLevelIdx(i); setGoalState(lvl.goals.map(() => false)); setLevelDone(false)
     store('lg.level', String(i)); store('lg.start', JSON.stringify(startRef.current))
     setActive(null)
@@ -310,7 +324,7 @@ export default function App() {
     { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
     { label: 'Level: Select Level...', run: () => setQuick({
       placeholder: 'Go to level',
-      items: levels.map((l, i) => ({ label: (i + 1) + '. ' + l.title, detail: completed.has(l.id) ? 'completed' : undefined, run: () => goToLevel(i) })),
+      items: levels.map((l, i) => ({ label: i + '. ' + l.title, detail: completed.has(l.id) ? 'completed' : undefined, run: () => goToLevel(i) })),
     }) },
     { label: 'File: New File...', run: () => newFile(ROOT) },
     { label: 'File: New Folder...', run: () => newFolder(ROOT) },
@@ -421,12 +435,12 @@ export default function App() {
               setMenu({
                 x: r.left, y: r.bottom,
                 items: levels.map((l, i) => ({
-                  label: (i === levelIdx ? '▶' : completed.has(l.id) ? '✓' : '○') + '  ' + (i + 1) + '. ' + l.title,
+                  label: (i === levelIdx ? '▶' : completed.has(l.id) ? '✓' : '○') + '  ' + i + '. ' + l.title,
                   run: () => goToLevel(i),
                 })),
               })
             }}>
-            Level {levelIdx + 1} of {levels.length}: {levels[levelIdx]?.title} ▾
+            Level {levelIdx}: {levels[levelIdx]?.title} ▾
           </button>
         </div>
         <div className="menubar-right">
@@ -525,7 +539,8 @@ export default function App() {
               <span className="spacer" />
               <button title="Clear" onClick={() => setClearSig(n => n + 1)}>⌫</button>
             </div>
-            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} getHint={getHint} />
+            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} getHint={getHint}
+              onCommand={line => { commandsRef.current = [...commandsRef.current, line]; store('lg.cmds', JSON.stringify(commandsRef.current)) }} />
           </div>
         </div>
       </div>

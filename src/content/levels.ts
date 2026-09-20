@@ -1,24 +1,28 @@
 import git from 'isomorphic-git'
 import { lfs, pfs, ROOT, dirname, join, mkdirp, rmrf } from '../fs'
 import { commitAll, stagePaths } from '../gitShell'
-import { Snapshot, changedFiles } from '../snapshot'
+import { Snapshot, changedFiles, ranGit } from '../snapshot'
 
+import l0 from './levels/00-welcome.md?raw'
 import l1 from './levels/01-init.md?raw'
-import l2 from './levels/02-stage.md?raw'
-import l3 from './levels/03-commit.md?raw'
-import l4 from './levels/04-edit.md?raw'
-import l5 from './levels/05-unstage.md?raw'
-import l6 from './levels/06-branch.md?raw'
+import l2 from './levels/02-repo.md?raw'
+import l3 from './levels/03-stage.md?raw'
+import l4 from './levels/04-commit.md?raw'
+import l5 from './levels/05-log.md?raw'
+import l6 from './levels/06-workflow.md?raw'
 
 /**
- * HOW TO ADD A LEVEL
+ * HOW TO ADD A LEVEL  (levels are numbered from 0, by position in `levels`)
  *  1. Write the instructions as markdown in ./levels/NN-name.md and import it above with `?raw`.
  *  2. Add an entry to `levels` below:
  *       - `setup`  builds the level's starting workspace (runs on a wiped workspace, every time
  *                  the level is entered, including when skipping to it from the menu)
  *       - `goals`  each goal is a label + a test comparing the workspace now vs. when the
- *                  level started. The level is complete when every goal passes. Checks re-run
- *                  after every terminal command and every save.
+ *                  level started. The level is complete when every goal passes. Use an empty
+ *                  list for a read-only level. Checks re-run after every terminal command and
+ *                  every save. Once a goal has passed it stays checked for the rest of the level.
+ *  Goal tests get (now, start): see Snapshot in ../snapshot.ts. `now.commands` holds the
+ *  terminal commands typed during this level; `ranGit(now, 'status')` checks for one.
  */
 
 export interface SetupTools {
@@ -62,60 +66,61 @@ export async function setupLevel(level: Level) {
 }
 
 const README = '# Sample project\n\nA tiny project to practice git with.\n'
-const HELLO = 'export function greet(name: string): string {\n  return `Hello, ${name}!`\n}\n\nconsole.log(greet("world"))\n'
+const INDEX = '<!doctype html>\n<html>\n  <head>\n    <title>My page</title>\n    <link rel="stylesheet" href="style.css" />\n  </head>\n  <body>\n    <h1>Hello, git!</h1>\n  </body>\n</html>\n'
+const STYLE = 'body {\n  font-family: sans-serif;\n}\n'
 const NOTES = 'Things to remember:\n- commit early\n- commit often\n'
 
-const starterFiles = async (t: SetupTools) => {
-  await t.write('README.md', README)
-  await t.write('hello.ts', HELLO)
-  await t.write('notes.txt', NOTES)
-}
-const committedRepo = async (t: SetupTools) => {
-  await starterFiles(t)
-  await t.init()
-  await t.add(['README.md', 'hello.ts', 'notes.txt'])
-  await t.commit('Initial commit')
-}
+// each level builds on the previous one: a repo with README.md, staged, then committed
+const readmeOnly = async (t: SetupTools) => { await t.write('README.md', README) }
+const freshRepo = async (t: SetupTools) => { await readmeOnly(t); await t.init() }
+const stagedReadme = async (t: SetupTools) => { await freshRepo(t); await t.add(['README.md']) }
+const firstCommit = async (t: SetupTools) => { await stagedReadme(t); await t.commit('first commit') }
 
 export const levels: Level[] = [
   {
+    id: 'welcome', title: 'Welcome', body: l0,
+    setup: async () => { /* empty workspace */ },
+    goals: [],
+  },
+  {
     id: 'init', title: 'Create a repository', body: l1,
-    setup: starterFiles,
-    goals: [{ label: 'Initialize a repository with git init', test: n => n.isRepo }],
+    setup: readmeOnly,
+    goals: [{ label: 'Create a repository (git init)', test: n => n.isRepo }],
   },
   {
-    id: 'stage', title: 'Stage a file', body: l2,
-    setup: async t => { await starterFiles(t); await t.init() },
-    goals: [{ label: 'Stage at least one file with git add', test: n => n.staged.length > 0 }],
+    id: 'repo', title: 'What is a repository?', body: l2,
+    setup: freshRepo,
+    goals: [],
   },
   {
-    id: 'commit', title: 'Make a commit', body: l3,
-    setup: async t => { await starterFiles(t); await t.init(); await t.add(['README.md', 'hello.ts']) },
-    goals: [{ label: 'Create a new commit with git commit -m "..."', test: (n, s) => n.commits > s.commits }],
+    id: 'stage', title: 'Stage a file', body: l3,
+    setup: freshRepo,
+    goals: [{ label: 'Stage README.md', test: n => n.staged.includes('README.md') }],
   },
   {
-    id: 'edit', title: 'Edit and save a file', body: l4,
-    setup: committedRepo,
-    goals: [{ label: 'Change a file and save it (Ctrl+S)', test: (n, s) => changedFiles(n, s).length > 0 }],
+    id: 'commit', title: 'Make a commit', body: l4,
+    setup: stagedReadme,
+    goals: [{ label: 'Make your first commit', test: (n, s) => n.commits > s.commits }],
   },
   {
-    id: 'unstage', title: 'Unstage a change', body: l5,
+    id: 'log', title: 'Your commit history', body: l5,
+    setup: firstCommit,
+    goals: [{ label: 'Run git log in the terminal', test: n => ranGit(n, 'log') }],
+  },
+  {
+    id: 'workflow', title: 'The three-step workflow', body: l6,
     setup: async t => {
-      await committedRepo(t)
-      await t.write('hello.ts', HELLO + '\n// a staged change\n')
-      await t.add(['hello.ts'])
+      await firstCommit(t)
+      await t.write('index.html', INDEX)
+      await t.write('style.css', STYLE)
+      await t.write('notes.txt', NOTES)
     },
     goals: [
-      { label: 'Unstage the staged change', test: n => n.staged.length === 0 },
-      { label: 'Keep your edit in the working folder', test: n => n.unstaged.length > 0 },
-    ],
-  },
-  {
-    id: 'branch', title: 'Create a branch', body: l6,
-    setup: committedRepo,
-    goals: [
-      { label: 'Create a new branch', test: (n, s) => n.branches.length > s.branches.length },
-      { label: 'Switch to the new branch', test: (n, s) => !!n.branch && n.branch !== s.branch },
+      { label: 'Stage index.html (working directory → staging area)', test: n => n.staged.includes('index.html') },
+      { label: 'Commit it (staging area → repository)', test: n => n.committed.includes('index.html') },
     ],
   },
 ]
+
+// re-exported so level authors can import everything they need from one place
+export { changedFiles, ranGit }

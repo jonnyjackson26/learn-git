@@ -13,11 +13,15 @@ export interface Snapshot {
   /** commits with more than one parent */
   merges: number
   staged: string[]
+  /** files present in the HEAD commit */
+  committed: string[]
   unstaged: string[]
   untracked: string[]
   tags: string[]
   /** path -> file contents on disk (excludes .git) */
   files: Record<string, string>
+  /** terminal commands typed during the current level (set by the app, not by takeSnapshot) */
+  commands: string[]
 }
 
 export async function takeSnapshot(): Promise<Snapshot> {
@@ -27,13 +31,14 @@ export async function takeSnapshot(): Promise<Snapshot> {
   }
   const snap: Snapshot = {
     isRepo: false, branch: null, branches: [], head: null, commits: 0, merges: 0,
-    staged: [], unstaged: [], untracked: [], tags: [], files,
+    staged: [], committed: [], unstaged: [], untracked: [], tags: [], files, commands: [],
   }
   if (!(await isRepo())) return snap
   snap.isRepo = true
   snap.branch = await currentBranch()
   const fs = lfs, dir = ROOT
   try { snap.head = await git.resolveRef({ fs, dir, ref: 'HEAD' }) } catch { /* no commits yet */ }
+  try { snap.committed = await git.listFiles({ fs, dir, ref: 'HEAD' }) } catch { /* no commits yet */ }
   try { snap.tags = await git.listTags({ fs, dir }) } catch { /* ignore */ }
   snap.branches = await git.listBranches({ fs, dir })
 
@@ -58,4 +63,9 @@ export async function takeSnapshot(): Promise<Snapshot> {
 export function changedFiles(now: Snapshot, start: Snapshot): string[] {
   const names = new Set([...Object.keys(now.files), ...Object.keys(start.files)])
   return [...names].filter(f => now.files[f] !== start.files[f])
+}
+
+/** Did the user run `git <sub> ...` during this level? */
+export function ranGit(now: Snapshot, sub: string): boolean {
+  return now.commands.some(c => new RegExp('^git\\s+' + sub + '(\\s|$)').test(c.trim()))
 }

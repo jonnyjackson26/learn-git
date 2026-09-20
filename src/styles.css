@@ -137,7 +137,7 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 
 /* markdown pages (welcome + levels) */
 .page-scroll { height: 100%; overflow-y: auto; user-select: text; }
-.page { max-width: 720px; margin: 0 auto; padding: 40px 32px 64px; line-height: 1.65; font-size: 14px; }
+.page { max-width: 720px; margin: 0 auto; padding: 16px 32px 64px; line-height: 1.65; font-size: 14px; }
 .page h1 { font-size: 34px; font-weight: 300; margin: 0 0 12px; }
 .page h2 { font-size: 20px; font-weight: 400; margin: 32px 0 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .page p, .page ul, .page ol { margin: 10px 0; }
@@ -184,3 +184,7 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .goal-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--sideBar); color: var(--fg); }
 .goal-banner.ok { border-color: #73c991; }
 .goal-banner .btn { margin-top: 10px; }
+
+
+.page-scroll .page:not(:last-child) { padding-bottom: 0; }
+.goals h2 { margin-top: 8px; }

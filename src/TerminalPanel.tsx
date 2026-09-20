@@ -14,9 +14,11 @@ interface Props {
   onContinue: () => Promise<{ advanced: boolean; message?: string }>
   /** called after each git command; returns a one-time hint to print (or null) */
   getHint: () => string | null
+  /** every non-empty line the user submits */
+  onCommand: (line: string) => void
 }
 
-export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, getHint }: Props) {
+export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, getHint, onCommand }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>()
   const fit = useRef<FitAddon>()
@@ -24,6 +26,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
   fsCb.current = onFsChange
   const contRef = useRef(onContinue); contRef.current = onContinue
   const hintRef = useRef(getHint); hintRef.current = getHint
+  const cmdRef = useRef(onCommand); cmdRef.current = onCommand
   const resetRef = useRef<() => void>()
 
   useEffect(() => {
@@ -64,6 +67,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       const args = tokenize(line.trim())
       if (!args.length) return
       const [bin, ...rest] = args
+      cmdRef.current(line.trim())
       if (bin === 'clear' || bin === 'cls') { t.clear(); t.write('\x1b[2J\x1b[H'); return }
       if (bin === 'help') { t.write(HELP.replace(/\n/g, '\r\n') + '\r\n'); return }
       if (bin === 'continue' || bin === 'c') {

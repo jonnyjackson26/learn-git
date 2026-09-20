@@ -1,0 +1,5 @@
+# What is a repository?
+
+You'll notice that you now have a `.git` folder at the top of your file explorer. Technically, all a git repository is is this hidden `.git` directory inside your project folder. It stores all metadata, configuration settings, and past versions. Feel free to look around inside the folder now, but it'll make more sense as we continue through this tutorial.
+
+You'll also notice that the Source Control panel changed and now shows your file with a green **U**. This stands for *untracked*, meaning git has not yet started keeping track of it. In the next level you'll learn how to start tracking files in git.

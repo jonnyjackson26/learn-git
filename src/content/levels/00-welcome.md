@@ -1,0 +1,7 @@
+# Welcome to Learn Git
+
+You will learn from experience how git works in this interactive tutorial.
+
+git is a system to manage your files. It helps you code collaboratively with a group, gives you the ability to go back in time, and helps show the process of how software is developed.
+
+This web app is supposed to emulate your IDE (like VS Code). Change the theme with the button in the bottom-right corner (if desired), then click continue to learn how to create a git repository.
