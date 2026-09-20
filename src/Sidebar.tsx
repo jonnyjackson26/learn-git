@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FsNode, ROOT } from './fs'
 import { StatusRow } from './gitShell'
+import { GraphRow } from './graph'
 import {
   ChevronIcon, FileGlyph, NewFileIcon, NewFolderIcon, RefreshIcon, CheckIcon, PlusIcon, MinusIcon, UndoIcon,
 } from './Icons'
@@ -51,9 +52,8 @@ export function Explorer(props: {
   const { tree, expanded, active, a, marks } = props
   const rootOpen = expanded.has(ROOT)
   return (
-    <div className="sidebar-view" onContextMenu={e => a.contextMenu(e, null)}>
-      <div className="side-title"><span>EXPLORER</span></div>
-      <div className="side-section" onClick={() => a.toggle(ROOT)}>
+    <div className="pane pane-files" onContextMenu={e => a.contextMenu(e, null)}>
+            <div className="side-section" onClick={() => a.toggle(ROOT)}>
         <ChevronIcon open={rootOpen} />
         <b>WORKSPACE</b>
         <span className="spacer" />
@@ -73,6 +73,46 @@ export function Explorer(props: {
   )
 }
 
+const LANE_COLORS = ['#4fc1ff', '#e2c08d', '#c586c0', '#73c991', '#f14c4c', '#ce9178', '#9cdcfe']
+const LW = 12, RH = 22
+
+function GraphSection({ graph }: { graph: GraphRow[] }) {
+  const [open, setOpen] = useState(true)
+  const lanes = graph.reduce((m, r) => Math.max(m, r.before.length, r.after.length, r.lane + 1), 1)
+  const w = lanes * LW + 8
+  const x = (l: number) => 10 + l * LW
+  const col = (l: number) => LANE_COLORS[l % LANE_COLORS.length]
+  const mid = RH / 2
+  return (
+    <>
+      <div className="side-section" onClick={() => setOpen(o => !o)}>
+        <ChevronIcon open={open} /><b>GRAPH</b><span className="badge">{graph.length}</span>
+      </div>
+      {open && graph.map(r => (
+        <div key={r.oid} className="graph-row"
+          title={`${r.oid.slice(0, 7)} — ${r.author}, ${new Date(r.time * 1000).toLocaleString()}
+${r.message}`}>
+          <svg className="graph-svg" width={w} height={RH}>
+            {r.before.map((o, j) => o && (
+              <line key={'t' + j} x1={x(j)} y1={0} x2={x(o === r.oid ? r.lane : j)} y2={mid} stroke={col(j)} strokeWidth="1.6" />
+            ))}
+            {r.after.map((o, j) => o && r.before[j] === o && o !== r.oid && (
+              <line key={'p' + j} x1={x(j)} y1={mid} x2={x(j)} y2={RH} stroke={col(j)} strokeWidth="1.6" />
+            ))}
+            {r.parentLanes.map((t, i) => (
+              <line key={'e' + i} x1={x(r.lane)} y1={mid} x2={x(t)} y2={RH} stroke={col(t)} strokeWidth="1.6" />
+            ))}
+            <circle cx={x(r.lane)} cy={mid} r={r.isHead ? 5 : 4} fill={col(r.lane)} stroke={r.isHead ? 'var(--fg)' : 'none'} strokeWidth="1.5" />
+          </svg>
+          <span className="graph-msg">{r.message}</span>
+          {r.refs.map(n => <span key={n} className={'ref-pill' + (r.isHead ? ' head' : '')}>{n}</span>)}
+        </div>
+      ))}
+      {open && graph.length === 0 && <div className="empty-note">No commits yet.</div>}
+    </>
+  )
+}
+
 const letter = (r: StatusRow, staged: boolean) => {
   if (staged) return r.head === 0 ? 'A' : r.stage === 0 ? 'D' : 'M'
   if (r.head === 0 && r.stage === 0) return 'U'
@@ -80,20 +120,30 @@ const letter = (r: StatusRow, staged: boolean) => {
 }
 
 export function Scm(props: {
-  isRepo: boolean; branch: string | null; rows: StatusRow[]
+  isRepo: boolean; branch: string | null; rows: StatusRow[]; graph: GraphRow[]
   onInit: () => void; onStage: (f: string[]) => void; onUnstage: (f: string[]) => void
   onDiscard: (f: string[]) => void; onCommit: (msg: string) => Promise<void>; onOpen: (rel: string) => void
 }) {
-  const { isRepo, branch, rows, onInit, onStage, onUnstage, onDiscard, onCommit, onOpen } = props
+  const { isRepo, branch, rows, graph, onInit, onStage, onUnstage, onDiscard, onCommit, onOpen } = props
   const [msg, setMsg] = useState('')
+  const [open, setOpen] = useState(true)
+  const header = (count?: number) => (
+    <div className="side-section scm-head" onClick={() => setOpen(o => !o)}>
+      <ChevronIcon open={open} /><b>SOURCE CONTROL</b>
+      {count ? <span className="badge">{count}</span> : null}
+      <span className="spacer" />{branch && <span className="branch-pill">{branch}</span>}
+    </div>
+  )
   if (!isRepo) {
     return (
-      <div className="sidebar-view">
-        <div className="side-title"><span>SOURCE CONTROL</span></div>
-        <div className="empty-note">
-          The workspace is not a git repository.
-          <button className="btn" onClick={onInit}>Initialize Repository</button>
-        </div>
+      <div className="pane pane-scm">
+        {header()}
+        {open && (
+          <div className="empty-note">
+            The workspace is not a git repository.
+            <button className="btn" onClick={onInit}>Initialize Repository</button>
+          </div>
+        )}
       </div>
     )
   }
@@ -138,8 +188,9 @@ export function Scm(props: {
   )
 
   return (
-    <div className="sidebar-view">
-      <div className="side-title"><span>SOURCE CONTROL</span><span className="branch-pill">{branch ?? 'no branch'}</span></div>
+    <div className="pane pane-scm">
+      {header(rows.length)}
+      {open && <>
       <div className="scm-input">
         <textarea
           placeholder={`Message (Ctrl+Enter to commit on "${branch ?? 'HEAD'}")`}
@@ -152,6 +203,8 @@ export function Scm(props: {
       {staged.length > 0 && <List title="Staged Changes" list={staged} isStaged />}
       <List title="Changes" list={changes} isStaged={false} />
       {!staged.length && !changes.length && <div className="empty-note">No changes detected.</div>}
+      <GraphSection graph={graph} />
+      </>}
     </div>
   )
 }

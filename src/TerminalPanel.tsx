@@ -49,7 +49,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       return { text, len: plain.length }
     }
 
-    t.writeln('\x1b[1mWeb Code terminal\x1b[0m — git commands only (isomorphic-git). Type \x1b[36mhelp\x1b[0m.')
+    t.writeln('\x1b[1mLearn Git terminal\x1b[0m — git commands only (isomorphic-git). Type \x1b[36mhelp\x1b[0m.')
     prompt()
 
     const exec = async (line: string) => {

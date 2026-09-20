@@ -11,9 +11,12 @@ import git from 'isomorphic-git'
 import { lfs } from './fs'
 import { Theme, applyCssTheme, themes } from './themes'
 import TerminalPanel from './TerminalPanel'
+import { GraphRow, loadGraph } from './graph'
+import PageView from './PageView'
+import { welcomePage } from './content/pages'
 import { Explorer, GitMark, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, QuickInput, QuickState } from './Overlays'
-import { BranchIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon, GitIcon, TerminalIcon } from './Icons'
+import { BranchIcon, PaletteIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
 
 for (const t of themes) if (t.monacoDef) monaco.editor.defineTheme(t.monaco, t.monacoDef)
 
@@ -32,26 +35,25 @@ export default function App() {
   const [active, setActive] = useState<string | null>(null)
   const [dirty, setDirty] = useState<Set<string>>(new Set())
   const [theme, setThemeState] = useState<Theme>(loadTheme)
-  const [view, setView] = useState<'explorer' | 'scm'>('explorer')
   const [sidebar, setSidebar] = useState(true)
-  const [panel, setPanel] = useState(true)
   const [sideW, setSideW] = useState(260)
   const [panelH, setPanelH] = useState(260)
   const [repo, setRepo] = useState(false)
   const [branch, setBranch] = useState<string | null>(null)
   const [rows, setRows] = useState<StatusRow[]>([])
+  const [graph, setGraph] = useState<GraphRow[]>([])
   const [quick, setQuick] = useState<QuickState | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [clearSig, setClearSig] = useState(0)
   const [toast, setToast] = useState('')
+  const page = welcomePage // later: the current level's page
 
   const saved = useRef(new Map<string, string>())
   const initial = useRef(new Map<string, string>())
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor>()
   const tabsRef = useRef(tabs); tabsRef.current = tabs
   const dirtyRef = useRef(dirty); dirtyRef.current = dirty
-  const chordRef = useRef(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
@@ -71,7 +73,8 @@ export default function App() {
     if (r) {
       try { setRows(await statusRows()) } catch { setRows([]) }
       setBranch(await currentBranch())
-    } else { setRows([]); setBranch(null) }
+      try { setGraph(await loadGraph()) } catch { setGraph([]) }
+    } else { setRows([]); setBranch(null); setGraph([]) }
 
     // sync open tabs with disk
     const gone: string[] = []
@@ -210,18 +213,15 @@ export default function App() {
   useEffect(() => { try { localStorage.setItem('theme', theme.id) } catch { /* ignore */ } }, [theme])
 
   const commands = (): { label: string; detail?: string; run: () => void }[] => [
-    { label: 'Preferences: Color Theme', detail: 'Ctrl+K Ctrl+T', run: pickTheme },
-    { label: 'View: Toggle Terminal', detail: 'Ctrl+`', run: () => setPanel(p => !p) },
+    { label: 'Preferences: Color Theme', run: pickTheme },
     { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
-    { label: 'View: Show Explorer', run: () => { setView('explorer'); setSidebar(true) } },
-    { label: 'View: Show Source Control', run: () => { setView('scm'); setSidebar(true) } },
     { label: 'File: New File...', run: () => newFile(ROOT) },
     { label: 'File: New Folder...', run: () => newFolder(ROOT) },
     { label: 'File: Save', detail: 'Ctrl+S', run: () => saveFile(active) },
     { label: 'File: Save All', run: saveAll },
     { label: 'File: Close Editor', detail: 'Ctrl+W', run: () => active && closeTabs([active]) },
     { label: 'File: Upload Files...', run: () => fileInput.current?.click() },
-    { label: 'Terminal: Clear', run: () => { setPanel(true); setClearSig(n => n + 1) } },
+    { label: 'Terminal: Clear', run: () => setClearSig(n => n + 1) },
     { label: 'Git: Initialize Repository', run: scmInit },
     ...themes.map(t => ({ label: 'Theme: ' + t.name, run: () => setTheme(t) })),
   ]
@@ -231,13 +231,7 @@ export default function App() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
-      if (chordRef.current) {
-        chordRef.current = false
-        if (mod && e.key.toLowerCase() === 't') { e.preventDefault(); pickTheme(); return }
-      }
-      if (mod && e.key.toLowerCase() === 'k') { chordRef.current = true; setTimeout(() => (chordRef.current = false), 1500); e.preventDefault(); return }
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? saveAll() : saveFile(active) }
-      else if (mod && e.key === '`') { e.preventDefault(); setPanel(p => !p) }
       else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); setSidebar(s => !s) }
       else if (mod && e.shiftKey && e.key.toLowerCase() === 'p' || e.key === 'F1') { e.preventDefault(); palette() }
       else if (mod && e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); active && closeTabs([active]) }
@@ -277,17 +271,12 @@ export default function App() {
     View: [
       { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P', run: palette },
       { sep: true },
-      { label: 'Explorer', run: () => { setView('explorer'); setSidebar(true) } },
-      { label: 'Source Control', run: () => { setView('scm'); setSidebar(true) } },
-      { sep: true },
       { label: 'Toggle Sidebar', shortcut: 'Ctrl+B', run: () => setSidebar(s => !s) },
-      { label: 'Toggle Terminal', shortcut: 'Ctrl+`', run: () => setPanel(p => !p) },
       { sep: true },
-      { label: 'Color Theme...', shortcut: 'Ctrl+K Ctrl+T', run: pickTheme },
+      { label: 'Color Theme...', run: pickTheme },
     ],
     Terminal: [
-      { label: 'Show Terminal', shortcut: 'Ctrl+`', run: () => setPanel(true) },
-      { label: 'Clear Terminal', run: () => { setPanel(true); setClearSig(n => n + 1) } },
+      { label: 'Clear Terminal', run: () => setClearSig(n => n + 1) },
     ],
   }
 
@@ -302,22 +291,18 @@ export default function App() {
         <div className="menubar">
           {Object.keys(menus).map(k => <span key={k} className="menubtn" onClick={e => openMenu(e, menus[k])}>{k}</span>)}
         </div>
-        <div className="title-center">{active ? `${basename(active)} — ` : ''}Web Code</div>
+        <div className="title-center">{active ? `${basename(active)} — ` : ''}Learn Git</div>
         <div className="menubar-right" />
       </div>
 
       <div className="main">
         <div className="activitybar">
           <div className="ab-top">
-            <button className={'ab' + (sidebar && view === 'explorer' ? ' on' : '')} title="Explorer"
-              onClick={() => { if (view === 'explorer') setSidebar(s => !s); else { setView('explorer'); setSidebar(true) } }}><FilesIcon /></button>
-            <button className={'ab' + (sidebar && view === 'scm' ? ' on' : '')} title="Source Control"
-              onClick={() => { if (view === 'scm') setSidebar(s => !s); else { setView('scm'); setSidebar(true) } }}>
-              <GitIcon />{changeCount > 0 && <span className="ab-badge">{changeCount}</span>}
+            <button className={'ab' + (sidebar ? ' on' : '')} title="Files & Source Control (Ctrl+B)" onClick={() => setSidebar(s => !s)}>
+              <FilesIcon />{changeCount > 0 && <span className="ab-badge">{changeCount}</span>}
             </button>
           </div>
           <div className="ab-bottom">
-            <button className="ab" title="Toggle Terminal" onClick={() => setPanel(p => !p)}><TerminalIcon /></button>
             <button className="ab" title="Manage (Color Theme)" onClick={pickTheme}><GearIcon /></button>
           </div>
         </div>
@@ -325,16 +310,15 @@ export default function App() {
         {sidebar && (
           <>
             <div className="sidebar" style={{ width: sideW }}>
-              {view === 'explorer'
-                ? <Explorer tree={tree} expanded={expanded} active={active} marks={marks} a={{
-                    open: openFile, refresh, newFile, newFolder, contextMenu: explorerMenu,
-                    toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
-                  }} />
-                : <Scm isRepo={repo} branch={branch} rows={rows} onInit={scmInit}
-                    onStage={f => gitDo(() => stagePaths(f))()} onUnstage={f => gitDo(() => unstagePaths(f))()}
-                    onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)? This cannot be undone.`)) gitDo(() => discardPaths(f))() }}
-                    onCommit={async m => { try { await commitAll(m) } catch (e: any) { say(String(e?.message || e)) } await refresh() }}
-                    onOpen={r => openFile(join(ROOT, r))} />}
+              <Explorer tree={tree} expanded={expanded} active={active} marks={marks} a={{
+                open: openFile, refresh, newFile, newFolder, contextMenu: explorerMenu,
+                toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
+              }} />
+              <Scm isRepo={repo} branch={branch} rows={rows} graph={graph} onInit={scmInit}
+                onStage={f => gitDo(() => stagePaths(f))()} onUnstage={f => gitDo(() => unstagePaths(f))()}
+                onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)? This cannot be undone.`)) gitDo(() => discardPaths(f))() }}
+                onCommit={async m => { try { await commitAll(m) } catch (e: any) { say(String(e?.message || e)) } await refresh() }}
+                onOpen={r => openFile(join(ROOT, r))} />
             </div>
             <div className="sash v" onMouseDown={drag('side')} />
           </>
@@ -376,37 +360,25 @@ export default function App() {
                 options={{ fontSize: 14, fontFamily: 'Consolas, "Courier New", monospace', minimap: { enabled: true }, automaticLayout: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on', scrollBeyondLastLine: false, renderWhitespace: 'selection', bracketPairColorization: { enabled: true } }}
               />
             ) : (
-              <div className="welcome">
-                <div className="welcome-logo">Web Code</div>
-                <table>
-                  <tbody>
-                    <tr><td>Show Command Palette</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></td></tr>
-                    <tr><td>Toggle Terminal</td><td><kbd>Ctrl</kbd> <kbd>`</kbd></td></tr>
-                    <tr><td>Toggle Sidebar</td><td><kbd>Ctrl</kbd> <kbd>B</kbd></td></tr>
-                    <tr><td>Color Theme</td><td><kbd>Ctrl</kbd> <kbd>K</kbd> <kbd>Ctrl</kbd> <kbd>T</kbd></td></tr>
-                    <tr><td>Save</td><td><kbd>Ctrl</kbd> <kbd>S</kbd></td></tr>
-                  </tbody>
-                </table>
-              </div>
+              <PageView page={page} />
             )}
           </div>
 
-          <div className="panel" style={{ height: panelH, display: panel ? 'flex' : 'none' }}>
+          <div className="panel" style={{ height: panelH }}>
             <div className="sash h" onMouseDown={drag('panel')} />
             <div className="panel-tabs">
               <span className="panel-tab on">TERMINAL</span>
               <span className="spacer" />
               <button title="Clear" onClick={() => setClearSig(n => n + 1)}>⌫</button>
-              <button title="Close Panel" onClick={() => setPanel(false)}><CloseIcon /></button>
             </div>
-            <TerminalPanel theme={theme} visible={panel} height={panelH} onFsChange={refresh} clearSignal={clearSig} />
+            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} />
           </div>
         </div>
       </div>
 
       <div className="statusbar">
         <div className="sb-left">
-          <span className="sb-item" onClick={() => { setView('scm'); setSidebar(true) }}><BranchIcon /> {repo ? branch ?? 'HEAD' : 'no repo'}</span>
+          <span className="sb-item" onClick={() => setSidebar(true)}><BranchIcon /> {repo ? branch ?? 'HEAD' : 'no repo'}</span>
           {repo && <span className="sb-item">{changeCount} change{changeCount === 1 ? '' : 's'}</span>}
           {toast && <span className="sb-item toast">{toast}</span>}
         </div>
@@ -414,7 +386,7 @@ export default function App() {
           {active && <span className="sb-item">Ln {cursor.line}, Col {cursor.col}</span>}
           {active && <span className="sb-item">{langOf(active)}</span>}
           {activeDirty && <span className="sb-item">● unsaved</span>}
-          <span className="sb-item" onClick={pickTheme}>{theme.name}</span>
+          <button className="sb-item" title="Change color theme" onClick={pickTheme}><PaletteIcon /> {theme.name}</button>
         </div>
       </div>
 

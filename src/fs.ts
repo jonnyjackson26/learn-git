@@ -1,6 +1,6 @@
 import LightningFS from '@isomorphic-git/lightning-fs'
 
-export const lfs = new LightningFS('webcode')
+export const lfs = new LightningFS('learn-git')
 export const pfs = lfs.promises
 export const ROOT = '/workspace'
 
@@ -62,7 +62,7 @@ export async function readTree(dir: string): Promise<FsNode[]> {
 export async function initWorkspace() {
   await mkdirp(ROOT)
   if ((await pfs.readdir(ROOT)).length === 0) {
-    await pfs.writeFile(join(ROOT, 'README.md'), '# Welcome to Web Code\n\nA fully client-side VS Code-style editor.\n\n- Files live in IndexedDB\n- Open the terminal with **Ctrl+`** and run `git init`\n- Switch themes via the gear icon or **Ctrl+K Ctrl+T**\n')
+    await pfs.writeFile(join(ROOT, 'README.md'), '# Welcome to Learn Git\n\nA fully client-side VS Code-style editor.\n\n- Files live in IndexedDB\n- Open the terminal with **Ctrl+`** and run `git init`\n- Switch themes with the button in the bottom-right corner\n')
     await pfs.writeFile(join(ROOT, 'hello.ts'), 'export function greet(name: string): string {\n  return `Hello, ${name}!`\n}\n\nconsole.log(greet("world"))\n')
   }
 }

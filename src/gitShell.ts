@@ -41,8 +41,8 @@ export const HELP = `Only git commands are allowed in this terminal (isomorphic-
   clear  -  clear the screen      help  -  show this message`
 
 async function author() {
-  const name = (await git.getConfig({ fs, dir, path: 'user.name' })) || 'Web User'
-  const email = (await git.getConfig({ fs, dir, path: 'user.email' })) || 'user@webcode.local'
+  const name = (await git.getConfig({ fs, dir, path: 'user.name' })) || 'Learn Git User'
+  const email = (await git.getConfig({ fs, dir, path: 'user.email' })) || 'user@learngit.local'
   return { name, email }
 }
 

@@ -30,7 +30,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 
 /* sidebar */
 .sidebar { flex: none; background: var(--sideBar); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
-.sidebar-view { flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.pane { overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.pane-files { flex: 0 1 auto; max-height: 50%; padding-top: 6px; }
+.pane-scm { flex: 1 1 0; border-top: 1px solid var(--border); }
+.scm-head { height: 26px; padding-left: 0; position: sticky; top: 0; background: var(--sideBar); z-index: 1; }
 .side-title { height: 35px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 20px; font-size: 11px; letter-spacing: .5px; color: var(--fgMuted); }
 .side-section { height: 22px; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 0; font-size: 11px; cursor: pointer; background: transparent; }
 .side-section:hover { background: var(--hover); }
@@ -79,13 +82,13 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .tab-close:hover { background: var(--selected); }
 .crumbs { height: 22px; flex: none; padding: 0 16px; display: flex; align-items: center; color: var(--fgMuted); background: var(--bg); font-size: 12px; }
 .editor-area { flex: 1; min-height: 0; background: var(--bg); position: relative; }
-.welcome { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; color: var(--fgMuted); }
+.xwelcome { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; color: var(--fgMuted); }
 .welcome-logo { font-size: 42px; font-weight: 300; opacity: .5; }
 .welcome td { padding: 4px 16px; }
 kbd { background: var(--input); border: 1px solid var(--border); border-radius: 3px; padding: 1px 6px; font: 11px Consolas, monospace; color: var(--fg); }
 
 /* panel */
-.panel { position: relative; flex: none; flex-direction: column; background: var(--panel); border-top: 1px solid var(--border); }
+.panel { display: flex; position: relative; flex: none; flex-direction: column; background: var(--panel); border-top: 1px solid var(--border); }
 .panel-tabs { height: 35px; flex: none; display: flex; align-items: center; padding: 0 8px 0 16px; gap: 4px; }
 .panel-tab { font-size: 11px; padding: 6px 0; margin-right: 12px; }
 .panel-tab.on { color: var(--selectedFg); border-bottom: 1px solid var(--fg); }
@@ -121,3 +124,25 @@ kbd { background: var(--input); border: 1px solid var(--border); border-radius: 
 ::-webkit-scrollbar-thumb:hover { background: rgba(121,121,121,.7); }
 ::-webkit-scrollbar-track { background: transparent; }
 .xterm-viewport { background-color: transparent !important; }
+
+/* status bar theme button */
+button.sb-item { color: inherit; font: inherit; height: 100%; }
+
+/* markdown pages (welcome + levels) */
+.page-scroll { height: 100%; overflow-y: auto; user-select: text; }
+.page { max-width: 720px; margin: 0 auto; padding: 40px 32px 64px; line-height: 1.65; font-size: 14px; }
+.page h1 { font-size: 34px; font-weight: 300; margin: 0 0 12px; }
+.page h2 { font-size: 20px; font-weight: 400; margin: 32px 0 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.page p, .page ul, .page ol { margin: 10px 0; }
+.page code { background: var(--input); padding: 1px 5px; border-radius: 3px; font-family: Consolas, "Courier New", monospace; font-size: 13px; }
+.page pre { background: var(--sideBar); border: 1px solid var(--border); border-radius: 4px; padding: 12px; overflow-x: auto; }
+.page pre code { background: none; padding: 0; }
+.page a { color: var(--accent); }
+
+/* commit graph */
+.graph-row { display: flex; align-items: center; height: 22px; padding-right: 8px; cursor: default; white-space: nowrap; }
+.graph-row:hover { background: var(--hover); }
+.graph-svg { flex: none; display: block; }
+.graph-msg { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; margin-left: 2px; }
+.ref-pill { flex: none; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 10px; line-height: 15px; background: var(--badge); color: var(--fg); border: 1px solid var(--border); }
+.ref-pill.head { background: var(--accent); color: #fff; border-color: var(--accent); }
