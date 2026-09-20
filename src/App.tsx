@@ -12,9 +12,11 @@ import { lfs } from './fs'
 import { Theme, applyCssTheme, themes } from './themes'
 import TerminalPanel from './TerminalPanel'
 import { GraphRow, loadGraph } from './graph'
-import PageView, { Markdown } from './PageView'
+import { Markdown } from './PageView'
 import helpText from './content/help.md?raw'
-import { welcomePage } from './content/pages'
+import Instructions from './Instructions'
+import { levels, setupLevel } from './content/levels'
+import { Snapshot, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
 import { BranchIcon, PaletteIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
@@ -56,7 +58,16 @@ export default function App() {
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [clearSig, setClearSig] = useState(0)
   const [toast, setToast] = useState('')
-  const page = welcomePage // later: the current level's page
+
+  // ---- levels ----
+  const [levelIdx, setLevelIdx] = useState(0)
+  const [completed, setCompleted] = useState<Set<string>>(new Set())
+  const [goalState, setGoalState] = useState<boolean[]>([])
+  const [levelDone, setLevelDone] = useState(false)
+  const levelIdxRef = useRef(0)
+  const startRef = useRef<Snapshot | null>(null)
+  const doneRef = useRef(false)
+  const announced = useRef(false)
 
   const saved = useRef(new Map<string, string>())
   const initial = useRef(new Map<string, string>())
@@ -73,6 +84,26 @@ export default function App() {
     monaco.editor.setTheme(t.monaco)
   }, [])
   useEffect(() => { applyCssTheme(theme); monaco.editor.setTheme(theme.monaco) }, []) // eslint-disable-line
+
+  // ---------- levels: goal checking ----------
+  const store = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* ignore */ } }
+
+  /** Re-check the current level's goals against the workspace. */
+  const evaluate = useCallback(async () => {
+    const lvl = levels[levelIdxRef.current]
+    const start = startRef.current
+    if (!lvl || !start) return { done: false, states: [] as boolean[] }
+    const now = await takeSnapshot()
+    const states = lvl.goals.map(g => { try { return g.test(now, start) } catch { return false } })
+    const done = states.every(Boolean)
+    doneRef.current = done
+    setGoalState(states); setLevelDone(done)
+    if (done) setCompleted(c => {
+      if (c.has(lvl.id)) return c
+      const n = new Set(c); n.add(lvl.id); store('lg.completed', JSON.stringify([...n])); return n
+    })
+    return { done, states }
+  }, [])
 
   // ---------- refresh from disk ----------
   const refresh = useCallback(async () => {
@@ -98,9 +129,25 @@ export default function App() {
       }
     }
     if (gone.length) closeTabs(gone, true)
+    await evaluate()
   }, []) // eslint-disable-line
 
-  useEffect(() => { initWorkspace().then(async () => { await refresh(); setReady(true) }) }, []) // eslint-disable-line
+  useEffect(() => {
+    (async () => {
+      await initWorkspace()
+      let idx = -1
+      try {
+        const savedLevel = localStorage.getItem('lg.level'), start = localStorage.getItem('lg.start')
+        const done = JSON.parse(localStorage.getItem('lg.completed') || '[]') as string[]
+        if (savedLevel !== null && start && levels[+savedLevel]) {
+          idx = +savedLevel; startRef.current = JSON.parse(start)
+          levelIdxRef.current = idx; setLevelIdx(idx); setCompleted(new Set(done))
+        }
+      } catch { /* start fresh */ }
+      if (idx < 0) await enterLevel(0, false)
+      await refresh(); setReady(true)
+    })()
+  }, []) // eslint-disable-line
 
   const marks: GitMark = useMemo(() => {
     const m: GitMark = {}
@@ -133,6 +180,43 @@ export default function App() {
       return rest
     })
   }, [])
+
+  /** Build a level's starting workspace and switch to its instructions. */
+  const enterLevel = useCallback(async (i: number, clearTerm: boolean) => {
+    const lvl = levels[i]; if (!lvl) return
+    closeTabs(tabsRef.current, true)
+    await setupLevel(lvl)
+    await (pfs as any).flush?.()
+    startRef.current = await takeSnapshot()
+    levelIdxRef.current = i; announced.current = false; doneRef.current = false
+    setLevelIdx(i); setGoalState(lvl.goals.map(() => false)); setLevelDone(false)
+    store('lg.level', String(i)); store('lg.start', JSON.stringify(startRef.current))
+    setActive(null)
+    if (clearTerm) setClearSig(n => n + 1)
+    await refresh()
+  }, []) // eslint-disable-line
+
+  const continueLevel = useCallback(async (): Promise<{ advanced: boolean; message?: string }> => {
+    const i = levelIdxRef.current
+    const { done, states } = await evaluate()
+    if (!done) {
+      const todo = levels[i].goals.filter((_, k) => !states[k]).map(g => '  ○ ' + g.label)
+      return { advanced: false, message: '\x1b[33mNot quite yet. Still to do:\x1b[0m\n' + todo.join('\n') + '\n\x1b[2mStuck? Skip ahead any time from the level menu at the top.\x1b[0m' }
+    }
+    if (i >= levels.length - 1) return { advanced: false, message: '\x1b[32mYou finished every level!\x1b[0m' }
+    await enterLevel(i + 1, false)
+    return { advanced: true }
+  }, [evaluate, enterLevel])
+
+  const getHint = useCallback(() => {
+    if (!doneRef.current || announced.current) return null
+    announced.current = true
+    return levelIdxRef.current >= levels.length - 1
+      ? '✓ Level complete! That was the last one.'
+      : '✓ Level complete! Type continue (or c) to go on.'
+  }, [])
+
+  const goToLevel = (i: number) => { enterLevel(i, true) }
 
   const saveFile = useCallback(async (p: string | null) => {
     if (!p) return
@@ -224,6 +308,10 @@ export default function App() {
   const commands = (): { label: string; detail?: string; run: () => void }[] => [
     { label: 'Preferences: Color Theme', run: pickTheme },
     { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
+    { label: 'Level: Select Level...', run: () => setQuick({
+      placeholder: 'Go to level',
+      items: levels.map((l, i) => ({ label: (i + 1) + '. ' + l.title, detail: completed.has(l.id) ? 'completed' : undefined, run: () => goToLevel(i) })),
+    }) },
     { label: 'File: New File...', run: () => newFile(ROOT) },
     { label: 'File: New Folder...', run: () => newFolder(ROOT) },
     { label: 'File: Save', detail: 'Ctrl+S', run: () => saveFile(active) },
@@ -325,7 +413,22 @@ export default function App() {
         <div className="menubar">
           {Object.keys(menus).map(k => <span key={k} className="menubtn" onClick={e => openMenu(e, menus[k])}>{k}</span>)}
         </div>
-        <div className="title-center">{active ? `${basename(active)} — ` : ''}Learn Git</div>
+        <div className="title-center">
+          <span className="title-app">Learn Git</span>
+          <button className="level-btn" title="Choose a level"
+            onClick={e => {
+              const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+              setMenu({
+                x: r.left, y: r.bottom,
+                items: levels.map((l, i) => ({
+                  label: (i === levelIdx ? '▶' : completed.has(l.id) ? '✓' : '○') + '  ' + (i + 1) + '. ' + l.title,
+                  run: () => goToLevel(i),
+                })),
+              })
+            }}>
+            Level {levelIdx + 1} of {levels.length}: {levels[levelIdx]?.title} ▾
+          </button>
+        </div>
         <div className="menubar-right">
           <button className="tb-btn" title="Reset everything" onClick={() => setConfirmReset(true)}><UndoIcon /> Reset</button>
           <button className="tb-btn" title="Help" onClick={() => setHelpOpen(true)}><span className="help-mark">?</span> Help</button>
@@ -372,6 +475,10 @@ export default function App() {
 
         <div className="editor-col">
           <div className="tabs">
+            <div className={'tab pinned' + (active === null ? ' active' : '')} onClick={() => setActive(null)} title="Level instructions">
+              <span>Instructions</span>
+              {levelDone && <span className="tab-done">✓</span>}
+            </div>
             {tabs.map(p => (
               <div key={p} className={'tab' + (p === active ? ' active' : '')} onClick={() => setActive(p)}
                 onAuxClick={e => { if (e.button === 1) closeTabs([p]) }} title={rel(p)}>
@@ -406,7 +513,8 @@ export default function App() {
                 options={{ fontSize: 14, fontFamily: 'Consolas, "Courier New", monospace', minimap: { enabled: true }, automaticLayout: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on', scrollBeyondLastLine: false, renderWhitespace: 'selection', bracketPairColorization: { enabled: true } }}
               />
             ) : (
-              <PageView page={page} />
+              <Instructions level={levels[levelIdx]} index={levelIdx} total={levels.length}
+                goalState={goalState} done={levelDone} onContinue={() => { continueLevel().then(r => { if (r.advanced) setClearSig(n => n + 1) }) }} />
             )}
           </div>
 
@@ -417,7 +525,7 @@ export default function App() {
               <span className="spacer" />
               <button title="Clear" onClick={() => setClearSig(n => n + 1)}>⌫</button>
             </div>
-            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} />
+            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} getHint={getHint} />
           </div>
         </div>
       </div>

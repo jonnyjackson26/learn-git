@@ -38,7 +38,8 @@ export const HELP = `Only git commands are allowed in this terminal (isomorphic-
   git config [--get] <key> [value] | restore [--staged] <paths> | reset [paths]
   git show [ref] | ls-files | rev-parse HEAD | version
 
-  clear  -  clear the screen      help  -  show this message`
+  clear  -  clear the screen      help  -  show this message
+  continue (or c)  -  go to the next level once its goals are met`
 
 async function author() {
   const name = (await git.getConfig({ fs, dir, path: 'user.name' })) || 'Learn Git User'
@@ -46,7 +47,7 @@ async function author() {
   return { name, email }
 }
 
-async function walk(p: string, base = ''): Promise<string[]> {
+export async function walk(p: string, base = ''): Promise<string[]> {
   const out: string[] = []
   for (const n of await pfs.readdir(p)) {
     if (n === '.git') continue

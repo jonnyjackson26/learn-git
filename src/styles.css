@@ -18,7 +18,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .menubar { display: flex; flex: 1; }
 .menubtn { padding: 4px 8px; border-radius: 4px; cursor: pointer; }
 .menubtn:hover { background: var(--hover); }
-.title-center { flex: 2; text-align: center; color: var(--fgMuted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title-center { flex: 2; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; white-space: nowrap; }
+.title-app { font-weight: 600; color: var(--fg); }
+.level-btn { height: 22px; padding: 0 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--fg); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.level-btn:hover { border-color: var(--accent); }
 .menubar-right { flex: 1; }
 
 /* activity bar */
@@ -169,3 +172,15 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .confirm-text { padding: 12px 0; line-height: 1.55; }
 
 .help-mark { width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; }
+
+/* instructions tab + goals */
+.tab.pinned { min-width: 0; padding-right: 12px; }
+.tab-done { color: #73c991; font-weight: 700; }
+.goals { padding-top: 0; }
+.goal-list { list-style: none; padding: 0; margin: 10px 0; }
+.goal-list li { padding: 4px 0; display: flex; gap: 10px; color: var(--fgMuted); }
+.goal-list li.met { color: #73c991; }
+.goal-check { width: 16px; text-align: center; flex: none; }
+.goal-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--sideBar); color: var(--fg); }
+.goal-banner.ok { border-color: #73c991; }
+.goal-banner .btn { margin-top: 10px; }

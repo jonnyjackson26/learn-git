@@ -8,16 +8,23 @@ interface Props {
   theme: Theme
   visible: boolean
   height: number
-  onFsChange: () => void
+  onFsChange: () => void | Promise<void>
   clearSignal: number
+  /** `continue` / `c`: try to advance to the next level */
+  onContinue: () => Promise<{ advanced: boolean; message?: string }>
+  /** called after each git command; returns a one-time hint to print (or null) */
+  getHint: () => string | null
 }
 
-export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal }: Props) {
+export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, getHint }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>()
   const fit = useRef<FitAddon>()
   const fsCb = useRef(onFsChange)
   fsCb.current = onFsChange
+  const contRef = useRef(onContinue); contRef.current = onContinue
+  const hintRef = useRef(getHint); hintRef.current = getHint
+  const resetRef = useRef<() => void>()
 
   useEffect(() => {
     const t = new Terminal({
@@ -49,6 +56,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       return { text, len: plain.length }
     }
 
+    resetRef.current = () => { buf = ''; cursor = 0; t.clear(); t.write('\x1b[2J\x1b[H'); prompt() }
     t.writeln('\x1b[1mLearn Git terminal\x1b[0m — git commands only (isomorphic-git). Type \x1b[36mhelp\x1b[0m.')
     prompt()
 
@@ -58,8 +66,14 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       const [bin, ...rest] = args
       if (bin === 'clear' || bin === 'cls') { t.clear(); t.write('\x1b[2J\x1b[H'); return }
       if (bin === 'help') { t.write(HELP.replace(/\n/g, '\r\n') + '\r\n'); return }
+      if (bin === 'continue' || bin === 'c') {
+        const r = await contRef.current()
+        if (r.advanced) { t.clear(); t.write('\x1b[2J\x1b[H') }
+        else if (r.message) t.write(r.message.replace(/\n/g, '\r\n') + '\r\n')
+        return
+      }
       if (bin !== 'git') {
-        t.write(`\x1b[31mCommand not allowed: '${bin}'. This terminal only runs git commands.\x1b[0m\r\n`)
+        t.write(`\x1b[31mCommand not allowed: '${bin}'. This terminal only runs git commands (plus help, clear and continue).\x1b[0m\r\n`)
         return
       }
       try {
@@ -67,7 +81,9 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       } catch (e: any) {
         t.write(`\x1b[31m${String(e?.message || e).replace(/\n/g, '\r\n')}\x1b[0m\r\n`)
       }
-      fsCb.current()
+      await fsCb.current()
+      const hint = hintRef.current()
+      if (hint) t.write(`\r\n\x1b[32m${hint}\x1b[0m\r\n`)
     }
 
     const d = t.onData(async data => {
@@ -112,7 +128,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
 
   useEffect(() => { if (term.current) term.current.options.theme = termTheme(theme) }, [theme])
   useEffect(() => { if (visible) { setTimeout(() => { try { fit.current?.fit() } catch { /* noop */ } term.current?.focus() }, 0) } }, [visible, height])
-  useEffect(() => { if (clearSignal) term.current?.clear() }, [clearSignal])
+  useEffect(() => { if (clearSignal) resetRef.current?.() }, [clearSignal])
 
   return <div ref={host} className="term-host" />
 }
