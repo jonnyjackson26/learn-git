@@ -1,0 +1,426 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Editor from '@monaco-editor/react'
+import * as monaco from 'monaco-editor'
+import {
+  FsNode, ROOT, basename, copyRec, dirname, exists, initWorkspace, join, langOf, mkdirp, pfs, readTree, rmrf,
+} from './fs'
+import {
+  StatusRow, commitAll, currentBranch, discardPaths, isRepo as checkRepo, stagePaths, statusRows, unstagePaths,
+} from './gitShell'
+import git from 'isomorphic-git'
+import { lfs } from './fs'
+import { Theme, applyCssTheme, themes } from './themes'
+import TerminalPanel from './TerminalPanel'
+import { Explorer, GitMark, Scm } from './Sidebar'
+import { ContextMenu, MenuEntry, QuickInput, QuickState } from './Overlays'
+import { BranchIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon, GitIcon, TerminalIcon } from './Icons'
+
+for (const t of themes) if (t.monacoDef) monaco.editor.defineTheme(t.monaco, t.monacoDef)
+
+const rel = (p: string) => p.slice(ROOT.length + 1)
+const findModel = (p: string) => monaco.editor.getModels().find(m => m.uri.path === p)
+
+function loadTheme(): Theme {
+  try { const id = localStorage.getItem('theme'); return themes.find(t => t.id === id) || themes[0] } catch { return themes[0] }
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false)
+  const [tree, setTree] = useState<FsNode[]>([])
+  const [expanded, setExpanded] = useState<Set<string>>(new Set([ROOT]))
+  const [tabs, setTabs] = useState<string[]>([])
+  const [active, setActive] = useState<string | null>(null)
+  const [dirty, setDirty] = useState<Set<string>>(new Set())
+  const [theme, setThemeState] = useState<Theme>(loadTheme)
+  const [view, setView] = useState<'explorer' | 'scm'>('explorer')
+  const [sidebar, setSidebar] = useState(true)
+  const [panel, setPanel] = useState(true)
+  const [sideW, setSideW] = useState(260)
+  const [panelH, setPanelH] = useState(260)
+  const [repo, setRepo] = useState(false)
+  const [branch, setBranch] = useState<string | null>(null)
+  const [rows, setRows] = useState<StatusRow[]>([])
+  const [quick, setQuick] = useState<QuickState | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null)
+  const [cursor, setCursor] = useState({ line: 1, col: 1 })
+  const [clearSig, setClearSig] = useState(0)
+  const [toast, setToast] = useState('')
+
+  const saved = useRef(new Map<string, string>())
+  const initial = useRef(new Map<string, string>())
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor>()
+  const tabsRef = useRef(tabs); tabsRef.current = tabs
+  const dirtyRef = useRef(dirty); dirtyRef.current = dirty
+  const chordRef = useRef(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
+
+  const setTheme = useCallback((t: Theme) => {
+    setThemeState(t)
+    applyCssTheme(t)
+    monaco.editor.setTheme(t.monaco)
+  }, [])
+  useEffect(() => { applyCssTheme(theme); monaco.editor.setTheme(theme.monaco) }, []) // eslint-disable-line
+
+  // ---------- refresh from disk ----------
+  const refresh = useCallback(async () => {
+    try { setTree(await readTree(ROOT)) } catch { /* ignore */ }
+    const r = await checkRepo()
+    setRepo(r)
+    if (r) {
+      try { setRows(await statusRows()) } catch { setRows([]) }
+      setBranch(await currentBranch())
+    } else { setRows([]); setBranch(null) }
+
+    // sync open tabs with disk
+    const gone: string[] = []
+    for (const p of tabsRef.current) {
+      if (!(await exists(p))) { gone.push(p); continue }
+      if (dirtyRef.current.has(p)) continue
+      const text = (await pfs.readFile(p, 'utf8')) as string
+      if (text !== saved.current.get(p)) {
+        saved.current.set(p, text)
+        const m = findModel(p)
+        if (m && m.getValue() !== text) m.setValue(text)
+      }
+    }
+    if (gone.length) closeTabs(gone, true)
+  }, []) // eslint-disable-line
+
+  useEffect(() => { initWorkspace().then(async () => { await refresh(); setReady(true) }) }, []) // eslint-disable-line
+
+  const marks: GitMark = useMemo(() => {
+    const m: GitMark = {}
+    for (const r of rows) m[r.file] = r.head === 0 && r.stage === 0 ? 'U' : r.head === 0 ? 'A' : r.workdir === 0 ? 'D' : 'M'
+    return m
+  }, [rows])
+
+  // ---------- tabs / files ----------
+  const openFile = useCallback(async (p: string) => {
+    if (!tabsRef.current.includes(p)) {
+      let text = ''
+      try { text = (await pfs.readFile(p, 'utf8')) as string } catch { say('Cannot open file'); return }
+      saved.current.set(p, text); initial.current.set(p, text)
+      setTabs(t => [...t, p])
+    }
+    setActive(p)
+  }, [])
+
+  const closeTabs = useCallback((paths: string[], force = false) => {
+    if (!force) {
+      const d = paths.filter(p => dirtyRef.current.has(p))
+      if (d.length && !window.confirm(`Discard unsaved changes in ${d.map(basename).join(', ')}?`)) return
+    }
+    for (const p of paths) { findModel(p)?.dispose(); saved.current.delete(p); initial.current.delete(p) }
+    setDirty(d => { const n = new Set(d); paths.forEach(p => n.delete(p)); return n })
+    setTabs(t => {
+      const idx = t.findIndex(p => paths.includes(p))
+      const rest = t.filter(p => !paths.includes(p))
+      setActive(a => (a && paths.includes(a) ? rest[Math.min(idx, rest.length - 1)] ?? null : a))
+      return rest
+    })
+  }, [])
+
+  const saveFile = useCallback(async (p: string | null) => {
+    if (!p) return
+    const m = findModel(p); if (!m) return
+    const text = m.getValue()
+    await pfs.writeFile(p, text, 'utf8')
+    saved.current.set(p, text)
+    setDirty(d => { const n = new Set(d); n.delete(p); return n })
+    refresh()
+  }, [refresh])
+
+  const saveAll = async () => { for (const p of [...dirtyRef.current]) await saveFile(p) }
+
+  // ---------- explorer actions ----------
+  const ask = (q: QuickState) => setQuick(q)
+  const newFile = (dir: string) => {
+    setExpanded(s => new Set(s).add(dir))
+    ask({
+      placeholder: 'File name (e.g. src/index.ts)', onSubmit: async name => {
+        const p = join(dir, name.replace(/^\/+/, ''))
+        if (await exists(p)) return say('A file or folder with that name already exists')
+        await mkdirp(dirname(p)); await pfs.writeFile(p, '', 'utf8')
+        await refresh(); openFile(p)
+      },
+    })
+  }
+  const newFolder = (dir: string) => {
+    setExpanded(s => new Set(s).add(dir))
+    ask({
+      placeholder: 'Folder name', onSubmit: async name => {
+        const p = join(dir, name.replace(/^\/+/, ''))
+        if (await exists(p)) return say('A file or folder with that name already exists')
+        await mkdirp(p); setExpanded(s => new Set(s).add(p)); refresh()
+      },
+    })
+  }
+  const rename = (node: FsNode) => ask({
+    placeholder: 'New name', initial: node.name, onSubmit: async name => {
+      const to = join(dirname(node.path), name)
+      if (to === node.path) return
+      if (await exists(to)) return say('Target already exists')
+      const affected = tabsRef.current.filter(t => t === node.path || t.startsWith(node.path + '/'))
+      closeTabs(affected, true)
+      await copyRec(node.path, to); await rmrf(node.path)
+      await refresh()
+      if (!node.isDir) openFile(to)
+    },
+  })
+  const del = (node: FsNode) => {
+    if (!window.confirm(`Delete '${node.name}'${node.isDir ? ' and its contents' : ''}?`)) return
+    closeTabs(tabsRef.current.filter(t => t === node.path || t.startsWith(node.path + '/')), true)
+    rmrf(node.path).then(refresh)
+  }
+
+  const upload = async (files: FileList | null) => {
+    if (!files) return
+    for (const f of Array.from(files)) await pfs.writeFile(join(ROOT, f.name), new Uint8Array(await f.arrayBuffer()))
+    refresh(); say(`Uploaded ${files.length} file(s)`)
+  }
+
+  const explorerMenu = (e: React.MouseEvent, node: FsNode | null) => {
+    e.preventDefault(); e.stopPropagation()
+    const dir = node ? (node.isDir ? node.path : dirname(node.path)) : ROOT
+    const items: MenuEntry[] = [
+      { label: 'New File...', run: () => newFile(dir) },
+      { label: 'New Folder...', run: () => newFolder(dir) },
+    ]
+    if (node) items.push({ sep: true }, { label: 'Rename...', run: () => rename(node) }, { label: 'Delete', run: () => del(node) })
+    setMenu({ x: e.clientX, y: e.clientY, items })
+  }
+
+  // ---------- git (SCM view) ----------
+  const gitDo = (fn: () => Promise<unknown>) => async () => { try { await fn() } catch (e: any) { say(String(e?.message || e)) } await refresh() }
+  const scmInit = gitDo(() => git.init({ fs: lfs, dir: ROOT, defaultBranch: 'main' }))
+
+  // ---------- quick pick ----------
+  const pickTheme = () => {
+    const prev = theme
+    setQuick({
+      placeholder: 'Select Color Theme (Up/Down to preview)',
+      activeLabel: theme.name,
+      items: themes.map(t => ({ label: t.name, detail: t.type === 'dark' ? 'dark' : t.type === 'light' ? 'light' : 'high contrast', run: () => setTheme(t) })),
+      onHighlight: it => { const t = themes.find(x => x.name === it?.label); if (t) { applyCssTheme(t); monaco.editor.setTheme(t.monaco) } },
+      onCancel: () => setTheme(prev),
+    })
+  }
+  useEffect(() => { try { localStorage.setItem('theme', theme.id) } catch { /* ignore */ } }, [theme])
+
+  const commands = (): { label: string; detail?: string; run: () => void }[] => [
+    { label: 'Preferences: Color Theme', detail: 'Ctrl+K Ctrl+T', run: pickTheme },
+    { label: 'View: Toggle Terminal', detail: 'Ctrl+`', run: () => setPanel(p => !p) },
+    { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
+    { label: 'View: Show Explorer', run: () => { setView('explorer'); setSidebar(true) } },
+    { label: 'View: Show Source Control', run: () => { setView('scm'); setSidebar(true) } },
+    { label: 'File: New File...', run: () => newFile(ROOT) },
+    { label: 'File: New Folder...', run: () => newFolder(ROOT) },
+    { label: 'File: Save', detail: 'Ctrl+S', run: () => saveFile(active) },
+    { label: 'File: Save All', run: saveAll },
+    { label: 'File: Close Editor', detail: 'Ctrl+W', run: () => active && closeTabs([active]) },
+    { label: 'File: Upload Files...', run: () => fileInput.current?.click() },
+    { label: 'Terminal: Clear', run: () => { setPanel(true); setClearSig(n => n + 1) } },
+    { label: 'Git: Initialize Repository', run: scmInit },
+    ...themes.map(t => ({ label: 'Theme: ' + t.name, run: () => setTheme(t) })),
+  ]
+  const palette = () => setQuick({ placeholder: 'Type a command', items: commands() })
+
+  // ---------- keyboard ----------
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+      if (chordRef.current) {
+        chordRef.current = false
+        if (mod && e.key.toLowerCase() === 't') { e.preventDefault(); pickTheme(); return }
+      }
+      if (mod && e.key.toLowerCase() === 'k') { chordRef.current = true; setTimeout(() => (chordRef.current = false), 1500); e.preventDefault(); return }
+      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? saveAll() : saveFile(active) }
+      else if (mod && e.key === '`') { e.preventDefault(); setPanel(p => !p) }
+      else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); setSidebar(s => !s) }
+      else if (mod && e.shiftKey && e.key.toLowerCase() === 'p' || e.key === 'F1') { e.preventDefault(); palette() }
+      else if (mod && e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); active && closeTabs([active]) }
+    }
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }) // re-bind every render so handlers see fresh state
+
+  // ---------- resizing ----------
+  const drag = (kind: 'side' | 'panel') => (e: React.MouseEvent) => {
+    e.preventDefault()
+    const move = (ev: MouseEvent) => {
+      if (kind === 'side') setSideW(Math.max(160, Math.min(600, ev.clientX - 48)))
+      else setPanelH(Math.max(80, Math.min(window.innerHeight - 200, window.innerHeight - 22 - ev.clientY)))
+    }
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.classList.remove('dragging') }
+    document.body.classList.add('dragging')
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+  }
+
+  // ---------- menu bar ----------
+  const openMenu = (e: React.MouseEvent, items: MenuEntry[]) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    setMenu({ x: r.left, y: r.bottom, items })
+  }
+  const menus: Record<string, MenuEntry[]> = {
+    File: [
+      { label: 'New File...', run: () => newFile(ROOT) },
+      { label: 'New Folder...', run: () => newFolder(ROOT) },
+      { sep: true },
+      { label: 'Save', shortcut: 'Ctrl+S', run: () => saveFile(active), disabled: !active },
+      { label: 'Save All', shortcut: 'Ctrl+Shift+S', run: saveAll },
+      { sep: true },
+      { label: 'Upload Files...', run: () => fileInput.current?.click() },
+      { label: 'Close Editor', shortcut: 'Ctrl+Alt+W', run: () => active && closeTabs([active]), disabled: !active },
+    ],
+    View: [
+      { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P', run: palette },
+      { sep: true },
+      { label: 'Explorer', run: () => { setView('explorer'); setSidebar(true) } },
+      { label: 'Source Control', run: () => { setView('scm'); setSidebar(true) } },
+      { sep: true },
+      { label: 'Toggle Sidebar', shortcut: 'Ctrl+B', run: () => setSidebar(s => !s) },
+      { label: 'Toggle Terminal', shortcut: 'Ctrl+`', run: () => setPanel(p => !p) },
+      { sep: true },
+      { label: 'Color Theme...', shortcut: 'Ctrl+K Ctrl+T', run: pickTheme },
+    ],
+    Terminal: [
+      { label: 'Show Terminal', shortcut: 'Ctrl+`', run: () => setPanel(true) },
+      { label: 'Clear Terminal', run: () => { setPanel(true); setClearSig(n => n + 1) } },
+    ],
+  }
+
+  const changeCount = rows.length
+  const activeDirty = active ? dirty.has(active) : false
+
+  if (!ready) return <div className="loading">Loading workspace…</div>
+
+  return (
+    <div className="workbench">
+      <div className="titlebar">
+        <div className="menubar">
+          {Object.keys(menus).map(k => <span key={k} className="menubtn" onClick={e => openMenu(e, menus[k])}>{k}</span>)}
+        </div>
+        <div className="title-center">{active ? `${basename(active)} — ` : ''}Web Code</div>
+        <div className="menubar-right" />
+      </div>
+
+      <div className="main">
+        <div className="activitybar">
+          <div className="ab-top">
+            <button className={'ab' + (sidebar && view === 'explorer' ? ' on' : '')} title="Explorer"
+              onClick={() => { if (view === 'explorer') setSidebar(s => !s); else { setView('explorer'); setSidebar(true) } }}><FilesIcon /></button>
+            <button className={'ab' + (sidebar && view === 'scm' ? ' on' : '')} title="Source Control"
+              onClick={() => { if (view === 'scm') setSidebar(s => !s); else { setView('scm'); setSidebar(true) } }}>
+              <GitIcon />{changeCount > 0 && <span className="ab-badge">{changeCount}</span>}
+            </button>
+          </div>
+          <div className="ab-bottom">
+            <button className="ab" title="Toggle Terminal" onClick={() => setPanel(p => !p)}><TerminalIcon /></button>
+            <button className="ab" title="Manage (Color Theme)" onClick={pickTheme}><GearIcon /></button>
+          </div>
+        </div>
+
+        {sidebar && (
+          <>
+            <div className="sidebar" style={{ width: sideW }}>
+              {view === 'explorer'
+                ? <Explorer tree={tree} expanded={expanded} active={active} marks={marks} a={{
+                    open: openFile, refresh, newFile, newFolder, contextMenu: explorerMenu,
+                    toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
+                  }} />
+                : <Scm isRepo={repo} branch={branch} rows={rows} onInit={scmInit}
+                    onStage={f => gitDo(() => stagePaths(f))()} onUnstage={f => gitDo(() => unstagePaths(f))()}
+                    onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)? This cannot be undone.`)) gitDo(() => discardPaths(f))() }}
+                    onCommit={async m => { try { await commitAll(m) } catch (e: any) { say(String(e?.message || e)) } await refresh() }}
+                    onOpen={r => openFile(join(ROOT, r))} />}
+            </div>
+            <div className="sash v" onMouseDown={drag('side')} />
+          </>
+        )}
+
+        <div className="editor-col">
+          <div className="tabs">
+            {tabs.map(p => (
+              <div key={p} className={'tab' + (p === active ? ' active' : '')} onClick={() => setActive(p)}
+                onAuxClick={e => { if (e.button === 1) closeTabs([p]) }} title={rel(p)}>
+                <FileGlyph name={basename(p)} />
+                <span className={marks[rel(p)] ? 'g-' + marks[rel(p)] : ''}>{basename(p)}</span>
+                <span className="tab-close" onClick={e => { e.stopPropagation(); closeTabs([p]) }}>
+                  {dirty.has(p) ? <DotIcon /> : <CloseIcon />}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="crumbs">{active ? rel(active).split('/').join(' › ') : ''}</div>
+
+          <div className="editor-area">
+            {active ? (
+              <Editor
+                path={active}
+                language={langOf(active)}
+                defaultValue={initial.current.get(active) ?? ''}
+                theme={theme.monaco}
+                onMount={ed => {
+                  editorRef.current = ed
+                  ed.onDidChangeCursorPosition(e => setCursor({ line: e.position.lineNumber, col: e.position.column }))
+                  ed.focus()
+                }}
+                onChange={v => {
+                  const p = editorRef.current?.getModel()?.uri.path
+                  if (!p) return
+                  const isDirty = v !== saved.current.get(p)
+                  setDirty(d => { if (d.has(p) === isDirty) return d; const n = new Set(d); isDirty ? n.add(p) : n.delete(p); return n })
+                }}
+                options={{ fontSize: 14, fontFamily: 'Consolas, "Courier New", monospace', minimap: { enabled: true }, automaticLayout: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on', scrollBeyondLastLine: false, renderWhitespace: 'selection', bracketPairColorization: { enabled: true } }}
+              />
+            ) : (
+              <div className="welcome">
+                <div className="welcome-logo">Web Code</div>
+                <table>
+                  <tbody>
+                    <tr><td>Show Command Palette</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></td></tr>
+                    <tr><td>Toggle Terminal</td><td><kbd>Ctrl</kbd> <kbd>`</kbd></td></tr>
+                    <tr><td>Toggle Sidebar</td><td><kbd>Ctrl</kbd> <kbd>B</kbd></td></tr>
+                    <tr><td>Color Theme</td><td><kbd>Ctrl</kbd> <kbd>K</kbd> <kbd>Ctrl</kbd> <kbd>T</kbd></td></tr>
+                    <tr><td>Save</td><td><kbd>Ctrl</kbd> <kbd>S</kbd></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="panel" style={{ height: panelH, display: panel ? 'flex' : 'none' }}>
+            <div className="sash h" onMouseDown={drag('panel')} />
+            <div className="panel-tabs">
+              <span className="panel-tab on">TERMINAL</span>
+              <span className="spacer" />
+              <button title="Clear" onClick={() => setClearSig(n => n + 1)}>⌫</button>
+              <button title="Close Panel" onClick={() => setPanel(false)}><CloseIcon /></button>
+            </div>
+            <TerminalPanel theme={theme} visible={panel} height={panelH} onFsChange={refresh} clearSignal={clearSig} />
+          </div>
+        </div>
+      </div>
+
+      <div className="statusbar">
+        <div className="sb-left">
+          <span className="sb-item" onClick={() => { setView('scm'); setSidebar(true) }}><BranchIcon /> {repo ? branch ?? 'HEAD' : 'no repo'}</span>
+          {repo && <span className="sb-item">{changeCount} change{changeCount === 1 ? '' : 's'}</span>}
+          {toast && <span className="sb-item toast">{toast}</span>}
+        </div>
+        <div className="sb-right">
+          {active && <span className="sb-item">Ln {cursor.line}, Col {cursor.col}</span>}
+          {active && <span className="sb-item">{langOf(active)}</span>}
+          {activeDirty && <span className="sb-item">● unsaved</span>}
+          <span className="sb-item" onClick={pickTheme}>{theme.name}</span>
+        </div>
+      </div>
+
+      {quick && <QuickInput q={quick} close={cancelled => { if (cancelled) quick.onCancel?.(); setQuick(null) }} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} close={() => setMenu(null)} />}
+      <input ref={fileInput} type="file" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />
+    </div>
+  )
+}
