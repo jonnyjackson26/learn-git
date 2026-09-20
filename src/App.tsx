@@ -12,11 +12,12 @@ import { lfs } from './fs'
 import { Theme, applyCssTheme, themes } from './themes'
 import TerminalPanel from './TerminalPanel'
 import { GraphRow, loadGraph } from './graph'
-import PageView from './PageView'
+import PageView, { Markdown } from './PageView'
+import helpText from './content/help.md?raw'
 import { welcomePage } from './content/pages'
-import { Explorer, GitMark, Scm } from './Sidebar'
-import { ContextMenu, MenuEntry, QuickInput, QuickState } from './Overlays'
-import { BranchIcon, PaletteIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
+import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
+import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
+import { BranchIcon, PaletteIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
 
 for (const t of themes) if (t.monacoDef) monaco.editor.defineTheme(t.monaco, t.monacoDef)
 
@@ -38,6 +39,14 @@ export default function App() {
   const [sidebar, setSidebar] = useState(true)
   const [sideW, setSideW] = useState(260)
   const [panelH, setPanelH] = useState(260)
+  const [filesH, setFilesH] = useState(200)
+  const [scmH, setScmH] = useState(260)
+  const [scmOpen, setScmOpen] = useState(true)
+  const [graphOpen, setGraphOpen] = useState(true)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [resetting, setResetting] = useState(false)
+  const sidebarRef = useRef<HTMLDivElement>(null)
   const [repo, setRepo] = useState(false)
   const [branch, setBranch] = useState<string | null>(null)
   const [rows, setRows] = useState<StatusRow[]>([])
@@ -252,6 +261,31 @@ export default function App() {
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
   }
 
+  const dragPane = (which: 'files' | 'scm') => (e: React.MouseEvent) => {
+    e.preventDefault()
+    const startY = e.clientY
+    const start = which === 'files' ? filesH : scmH
+    const total = sidebarRef.current?.clientHeight ?? 600
+    const move = (ev: MouseEvent) => {
+      const h = Math.max(48, Math.min(total - 120, start + ev.clientY - startY))
+      which === 'files' ? setFilesH(h) : setScmH(h)
+    }
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.classList.remove('dragging-row') }
+    document.body.classList.add('dragging-row')
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+  }
+
+  const resetAll = async () => {
+    setConfirmReset(false); setResetting(true)
+    try {
+      for (const n of await pfs.readdir(ROOT)) await rmrf(join(ROOT, n))
+      await (pfs as any).flush?.()
+      for (const k of Object.keys(localStorage)) if (k !== 'theme') localStorage.removeItem(k)
+      sessionStorage.clear()
+    } catch { /* reload anyway */ }
+    location.reload()
+  }
+
   // ---------- menu bar ----------
   const openMenu = (e: React.MouseEvent, items: MenuEntry[]) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -292,7 +326,10 @@ export default function App() {
           {Object.keys(menus).map(k => <span key={k} className="menubtn" onClick={e => openMenu(e, menus[k])}>{k}</span>)}
         </div>
         <div className="title-center">{active ? `${basename(active)} — ` : ''}Learn Git</div>
-        <div className="menubar-right" />
+        <div className="menubar-right">
+          <button className="tb-btn" title="Reset everything" onClick={() => setConfirmReset(true)}><UndoIcon /> Reset</button>
+          <button className="tb-btn" title="Help" onClick={() => setHelpOpen(true)}><span className="help-mark">?</span> Help</button>
+        </div>
       </div>
 
       <div className="main">
@@ -309,16 +346,25 @@ export default function App() {
 
         {sidebar && (
           <>
-            <div className="sidebar" style={{ width: sideW }}>
-              <Explorer tree={tree} expanded={expanded} active={active} marks={marks} a={{
-                open: openFile, refresh, newFile, newFolder, contextMenu: explorerMenu,
-                toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
-              }} />
-              <Scm isRepo={repo} branch={branch} rows={rows} graph={graph} onInit={scmInit}
+            <div className="sidebar" ref={sidebarRef} style={{ width: sideW }}>
+              <Explorer tree={tree} expanded={expanded} active={active} marks={marks}
+                style={expanded.has(ROOT) ? { height: filesH } : { height: 'auto' }}
+                a={{
+                  open: openFile, refresh, newFile, newFolder, contextMenu: explorerMenu,
+                  toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
+                }} />
+              <div className="sash-row" onMouseDown={dragPane('files')} />
+              <Scm isRepo={repo} branch={branch} rows={rows} open={scmOpen} setOpen={setScmOpen}
+                style={!scmOpen ? { height: 'auto' } : repo && graphOpen ? { height: scmH } : { flex: '1 1 0' }}
+                onInit={scmInit}
                 onStage={f => gitDo(() => stagePaths(f))()} onUnstage={f => gitDo(() => unstagePaths(f))()}
                 onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)? This cannot be undone.`)) gitDo(() => discardPaths(f))() }}
                 onCommit={async m => { try { await commitAll(m) } catch (e: any) { say(String(e?.message || e)) } await refresh() }}
                 onOpen={r => openFile(join(ROOT, r))} />
+              {repo && <>
+                <div className="sash-row" onMouseDown={dragPane('scm')} />
+                <GraphPane graph={graph} open={graphOpen} setOpen={setGraphOpen} style={graphOpen ? undefined : { flex: 'none', height: 'auto' }} />
+              </>}
             </div>
             <div className="sash v" onMouseDown={drag('side')} />
           </>
@@ -390,6 +436,22 @@ export default function App() {
         </div>
       </div>
 
+      {helpOpen && (
+        <Modal title="About Learn Git" onClose={() => setHelpOpen(false)}
+          footer={<button className="btn" onClick={() => setHelpOpen(false)}>Got it</button>}>
+          <Markdown body={helpText} />
+        </Modal>
+      )}
+      {confirmReset && (
+        <Modal title="Reset everything?" onClose={() => setConfirmReset(false)}
+          footer={<>
+            <button className="btn secondary" onClick={() => setConfirmReset(false)}>Cancel</button>
+            <button className="btn danger" onClick={resetAll}>Reset everything</button>
+          </>}>
+          <p className="confirm-text">This permanently deletes <b>all files, git history and progress</b> and returns you to the very start. This cannot be undone.</p>
+        </Modal>
+      )}
+      {resetting && <div className="modal-backdrop"><div className="modal"><div className="modal-body"><p className="confirm-text">Resetting…</p></div></div></div>}
       {quick && <QuickInput q={quick} close={cancelled => { if (cancelled) quick.onCancel?.(); setQuick(null) }} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} close={() => setMenu(null)} />}
       <input ref={fileInput} type="file" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />

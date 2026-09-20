@@ -85,3 +85,22 @@ export function ContextMenu({ x, y, items, close }: { x: number; y: number; item
     </div>
   )
 }
+
+export function Modal({ title, onClose, children, footer }: {
+  title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode
+}) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [onClose])
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal" role="dialog" aria-label={title} onMouseDown={e => e.stopPropagation()}>
+        <div className="modal-head"><span>{title}</span><button className="tb-btn" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  )
+}

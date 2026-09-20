@@ -1,0 +1,19 @@
+## What is this?
+
+**Learn Git** is a small code editor that runs entirely in your browser. It looks and feels like VS Code, and it comes with a real git repository so you can practice git safely.
+
+Nothing you do here leaves your computer. There is no server.
+
+## What you can do
+
+- **Edit files** in the editor and save with `Ctrl+S`
+- **Browse and manage files** in the Explorer (right-click for new file, rename, delete)
+- **Run git commands** in the terminal at the bottom. It only accepts `git` commands, plus `help` and `clear`
+- **See your work** in Source Control: staged and unstaged changes, and a graph of your commits
+- **Change the theme** with the button in the bottom-right corner
+
+## Good to know
+
+- Your files and progress are saved in this browser. Clearing your site data removes them.
+- Clone, push and pull aren't available. Everything is local.
+- Use **Reset** in the title bar to wipe all files and progress and start over.

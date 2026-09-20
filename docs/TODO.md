@@ -8,3 +8,10 @@ How to make it:
 
 npx license-checker --production --customPath
 Or use generate-license-file. Either one reads node_modules and writes a text file with every dependency's license. Put that file next to the built app, for example as dist/THIRD-PARTY-NOTICES.txt, and link to it from an "About" or footer.
+
+
+
+
+---
+
+update the help mesage

@@ -47,12 +47,12 @@ function Row({ node, depth, a, expanded, active, marks }: {
 }
 
 export function Explorer(props: {
-  tree: FsNode[]; expanded: Set<string>; active: string | null; a: ExplorerActions; marks: GitMark
+  tree: FsNode[]; expanded: Set<string>; active: string | null; a: ExplorerActions; marks: GitMark; style?: React.CSSProperties
 }) {
-  const { tree, expanded, active, a, marks } = props
+  const { tree, expanded, active, a, marks, style } = props
   const rootOpen = expanded.has(ROOT)
   return (
-    <div className="pane pane-files" onContextMenu={e => a.contextMenu(e, null)}>
+    <div className="pane pane-files" style={style} onContextMenu={e => a.contextMenu(e, null)}>
             <div className="side-section" onClick={() => a.toggle(ROOT)}>
         <ChevronIcon open={rootOpen} />
         <b>WORKSPACE</b>
@@ -76,16 +76,15 @@ export function Explorer(props: {
 const LANE_COLORS = ['#4fc1ff', '#e2c08d', '#c586c0', '#73c991', '#f14c4c', '#ce9178', '#9cdcfe']
 const LW = 12, RH = 22
 
-function GraphSection({ graph }: { graph: GraphRow[] }) {
-  const [open, setOpen] = useState(true)
+export function GraphPane({ graph, open, setOpen, style }: { graph: GraphRow[]; open: boolean; setOpen: (o: boolean) => void; style?: React.CSSProperties }) {
   const lanes = graph.reduce((m, r) => Math.max(m, r.before.length, r.after.length, r.lane + 1), 1)
   const w = lanes * LW + 8
   const x = (l: number) => 10 + l * LW
   const col = (l: number) => LANE_COLORS[l % LANE_COLORS.length]
   const mid = RH / 2
   return (
-    <>
-      <div className="side-section" onClick={() => setOpen(o => !o)}>
+    <div className="pane pane-graph" style={style}>
+      <div className="side-section scm-head" onClick={() => setOpen(!open)}>
         <ChevronIcon open={open} /><b>GRAPH</b><span className="badge">{graph.length}</span>
       </div>
       {open && graph.map(r => (
@@ -109,7 +108,7 @@ ${r.message}`}>
         </div>
       ))}
       {open && graph.length === 0 && <div className="empty-note">No commits yet.</div>}
-    </>
+    </div>
   )
 }
 
@@ -120,15 +119,15 @@ const letter = (r: StatusRow, staged: boolean) => {
 }
 
 export function Scm(props: {
-  isRepo: boolean; branch: string | null; rows: StatusRow[]; graph: GraphRow[]
+  isRepo: boolean; branch: string | null; rows: StatusRow[]
+  open: boolean; setOpen: (o: boolean) => void; style?: React.CSSProperties
   onInit: () => void; onStage: (f: string[]) => void; onUnstage: (f: string[]) => void
   onDiscard: (f: string[]) => void; onCommit: (msg: string) => Promise<void>; onOpen: (rel: string) => void
 }) {
-  const { isRepo, branch, rows, graph, onInit, onStage, onUnstage, onDiscard, onCommit, onOpen } = props
+  const { isRepo, branch, rows, open, setOpen, style, onInit, onStage, onUnstage, onDiscard, onCommit, onOpen } = props
   const [msg, setMsg] = useState('')
-  const [open, setOpen] = useState(true)
   const header = (count?: number) => (
-    <div className="side-section scm-head" onClick={() => setOpen(o => !o)}>
+    <div className="side-section scm-head" onClick={() => setOpen(!open)}>
       <ChevronIcon open={open} /><b>SOURCE CONTROL</b>
       {count ? <span className="badge">{count}</span> : null}
       <span className="spacer" />{branch && <span className="branch-pill">{branch}</span>}
@@ -136,7 +135,7 @@ export function Scm(props: {
   )
   if (!isRepo) {
     return (
-      <div className="pane pane-scm">
+      <div className="pane pane-scm" style={style}>
         {header()}
         {open && (
           <div className="empty-note">
@@ -188,7 +187,7 @@ export function Scm(props: {
   )
 
   return (
-    <div className="pane pane-scm">
+    <div className="pane pane-scm" style={style}>
       {header(rows.length)}
       {open && <>
       <div className="scm-input">
@@ -203,7 +202,6 @@ export function Scm(props: {
       {staged.length > 0 && <List title="Staged Changes" list={staged} isStaged />}
       <List title="Changes" list={changes} isStaged={false} />
       {!staged.length && !changes.length && <div className="empty-note">No changes detected.</div>}
-      <GraphSection graph={graph} />
       </>}
     </div>
   )
