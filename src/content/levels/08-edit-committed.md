@@ -1,0 +1,24 @@
+# Editing a committed file
+
+The restaurant is changing its Sunday hours. Open `hours.txt` and change:
+
+```
+Sunday: 12 PM - 8 PM
+```
+
+to:
+
+```
+Sunday: 12 PM - 6 PM
+```
+
+Save the file (**Ctrl+S**).
+
+Look at Source Control: `hours.txt` now shows an **M**, for *modified* — not a **U**. Git already knows this file; you committed it back in the last level. A **U** means "I've never seen this file before." An **M** means "I've seen this file before, and it's changed since."
+
+Stage and commit the update:
+
+```
+git add hours.txt
+git commit -m "update sunday hours"
+```

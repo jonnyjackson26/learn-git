@@ -10,6 +10,8 @@ import l3 from './levels/03-stage.md?raw'
 import l4 from './levels/04-commit.md?raw'
 import l5 from './levels/05-log.md?raw'
 import l6raw from './levels/06-workflow.md?raw'
+import l7 from './levels/07-multi-stage.md?raw'
+import l8 from './levels/08-edit-committed.md?raw'
 import workflowImg from './images/three-step-workflow.png'
 
 const l6 = l6raw.replace(
@@ -81,6 +83,22 @@ const readmeOnly = async (t: SetupTools) => { await t.write('README.md', README)
 const freshRepo = async (t: SetupTools) => { await readmeOnly(t); await t.init() }
 const stagedReadme = async (t: SetupTools) => { await freshRepo(t); await t.add(['README.md']) }
 const firstCommit = async (t: SetupTools) => { await stagedReadme(t); await t.commit('first commit') }
+const withRestaurantFiles = async (t: SetupTools) => {
+  await firstCommit(t)
+  await t.write('menu.txt', MENU)
+  await t.write('hours.txt', HOURS)
+  await t.write('location.txt', LOCATION)
+}
+const menuCommitted = async (t: SetupTools) => {
+  await withRestaurantFiles(t)
+  await t.add(['menu.txt'])
+  await t.commit('add menu')
+}
+const allCommitted = async (t: SetupTools) => {
+  await menuCommitted(t)
+  await t.add(['hours.txt', 'location.txt'])
+  await t.commit('add hours and location')
+}
 
 export const levels: Level[] = [
   {
@@ -115,15 +133,30 @@ export const levels: Level[] = [
   },
   {
     id: 'workflow', title: 'The three-step workflow', body: l6,
-    setup: async t => {
-      await firstCommit(t)
-      await t.write('menu.txt', MENU)
-      await t.write('hours.txt', HOURS)
-      await t.write('location.txt', LOCATION)
-    },
+    setup: withRestaurantFiles,
     goals: [
       { label: 'Stage menu.txt (working directory → staging area)', test: n => n.staged.includes('menu.txt') },
       { label: 'Commit it (staging area → repository)', test: n => n.committed.includes('menu.txt') },
+    ],
+  },
+  {
+    id: 'multi-stage', title: 'Staging multiple files', body: l7,
+    setup: menuCommitted,
+    goals: [
+      { label: 'Stage both hours.txt and location.txt', test: n => n.staged.includes('hours.txt') && n.staged.includes('location.txt') },
+      { label: 'Commit them', test: n => n.committed.includes('hours.txt') && n.committed.includes('location.txt') },
+      { label: 'Run git log to confirm the commit', test: n => ranGit(n, 'log') },
+    ],
+  },
+  {
+    id: 'edit-committed', title: 'Editing a committed file', body: l8,
+    setup: allCommitted,
+    goals: [
+      {
+        label: 'Change the Sunday closing time to 6 PM and save',
+        test: n => /Sunday:\s*12\s*PM\s*-\s*6\s*PM/.test(n.files['hours.txt'] ?? ''),
+      },
+      { label: 'Stage and commit the change', test: (n, s) => n.commits > s.commits },
     ],
   },
 ]
