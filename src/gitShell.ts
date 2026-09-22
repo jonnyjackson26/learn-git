@@ -110,12 +110,17 @@ async function headText(file: string, ref = 'HEAD'): Promise<string | null> {
 }
 async function indexText(file: string): Promise<string | null> {
   try {
+    // The STAGE() walker's entry.content() is a documented no-op ("cannot get content
+    // for an index entry") — it always resolves undefined. Read the blob oid instead
+    // and fetch its content directly.
     const rows = await git.walk({
       fs, dir, trees: [git.STAGE()],
-      map: async (fp, [e]) => (fp === file && e ? e.content() : undefined),
+      map: async (fp, [e]) => (fp === file && e ? e.oid() : undefined),
     })
-    const b = rows.find(Boolean) as Uint8Array | undefined
-    return b ? dec.decode(b) : null
+    const oid = rows.find(Boolean) as string | undefined
+    if (!oid) return null
+    const { blob } = await git.readBlob({ fs, dir, oid })
+    return dec.decode(blob)
   } catch { return null }
 }
 async function workText(file: string): Promise<string | null> {

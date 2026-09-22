@@ -1,0 +1,20 @@
+# Keep it secret: .gitignore
+
+`secret-ingredient.txt` keeps showing up as untracked every time you check Source Control. You could just remember never to `git add` it… but there's an easier way.
+
+A `.gitignore` file tells git which files to stop paying attention to entirely — they won't show up as untracked, and even `git add .` will skip right over them.
+
+Create a file named `.gitignore` in the root of the project (right-click in the Explorer → New File), and add for each file you want git to ignore, add the path within. For now, we only want to ignore the secret ingredient so add:
+
+```
+secret-ingredient.txt
+```
+
+Save it, then check Source Control: `secret-ingredient.txt` is gone from the list. Git is now deliberately ignoring it.
+
+Finally, commit the `.gitignore` file itself, so this rule sticks around for good:
+
+```
+git add .gitignore
+git commit -m "ignore the secret ingredient"
+```

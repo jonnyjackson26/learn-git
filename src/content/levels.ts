@@ -12,6 +12,10 @@ import l5 from './levels/05-log.md?raw'
 import l6raw from './levels/06-workflow.md?raw'
 import l7 from './levels/07-multi-stage.md?raw'
 import l8 from './levels/08-edit-committed.md?raw'
+import l9 from './levels/09-restore.md?raw'
+import l10 from './levels/10-diff.md?raw'
+import l11 from './levels/11-unstage.md?raw'
+import l12 from './levels/12-gitignore.md?raw'
 import workflowImg from './images/three-step-workflow.png'
 
 const l6 = l6raw.replace(
@@ -76,7 +80,11 @@ export async function setupLevel(level: Level) {
 const README = 'THE BRICK OVEN\n\nA neighborhood pizza restaurant serving\npizza, calzones, salads, and desserts.\n\nWelcome!\n'
 const MENU = 'THE BRICK OVEN MENU\n\nPIZZA\nMargherita ........ $14\nPepperoni .......... $16\nSupreme ............ $18\nVegetarian ......... $16\n\nSIDES\nGarlic Knots ....... $6\nHouse Salad ........ $7\n\nDESSERT\nCannoli ............ $5\n'
 const HOURS = 'HOURS\n\nMonday - Thursday: 11 AM - 9 PM\nFriday - Saturday: 11 AM - 10 PM\nSunday: 12 PM - 8 PM\n'
+const HOURS_FIXED = HOURS.replace('Sunday: 12 PM - 8 PM', 'Sunday: 12 PM - 6 PM')
 const LOCATION = 'LOCATION\n\n123 Main Street\nProvo, Utah\n\nParking is available behind\nthe restaurant.\n'
+const LOCATION_DELIVERY = LOCATION + '\nWe now deliver!\n'
+const MENU_TYPO = MENU.replace('Margherita ........ $14', 'Margherita ........ $1400')
+const SECRET = 'THE SECRET INGREDIENT\n\nA pinch of love.\n(And a lot of garlic.)\n\nDo not let this leave the kitchen.\n'
 
 // each level builds on the previous one: a repo with README.md, staged, then committed
 const readmeOnly = async (t: SetupTools) => { await t.write('README.md', README) }
@@ -98,6 +106,13 @@ const allCommitted = async (t: SetupTools) => {
   await menuCommitted(t)
   await t.add(['hours.txt', 'location.txt'])
   await t.commit('add hours and location')
+}
+/** baseline for levels 9+: everything committed, and Sunday hours already fixed to 6 PM */
+const baseline = async (t: SetupTools) => {
+  await allCommitted(t)
+  await t.write('hours.txt', HOURS_FIXED)
+  await t.add(['hours.txt'])
+  await t.commit('update sunday hours')
 }
 
 export const levels: Level[] = [
@@ -157,6 +172,39 @@ export const levels: Level[] = [
         test: n => /Sunday:\s*12\s*PM\s*-\s*6\s*PM/.test(n.files['hours.txt'] ?? ''),
       },
       { label: 'Stage and commit the change', test: (n, s) => n.commits > s.commits },
+    ],
+  },
+  {
+    id: 'restore', title: 'Undo an unwanted edit', body: l9,
+    setup: async t => { await baseline(t); await t.write('menu.txt', MENU_TYPO) },
+    goals: [{ label: 'Discard the typo with git restore', test: n => !n.unstaged.includes('menu.txt') }],
+  },
+  {
+    id: 'diff', title: 'See what changed', body: l10,
+    setup: async t => { await baseline(t); await t.write('location.txt', LOCATION_DELIVERY) },
+    goals: [
+      { label: 'Run git diff to see the unstaged change', test: n => ranGit(n, 'diff') },
+      { label: 'Stage location.txt', test: n => n.staged.includes('location.txt') },
+      { label: 'Run git diff --staged', test: n => n.commands.some(c => /--staged/.test(c)) },
+    ],
+  },
+  {
+    id: 'unstage', title: "Oops, don't stage that", body: l11,
+    setup: async t => { await baseline(t); await t.write('secret-ingredient.txt', SECRET); await t.add(['secret-ingredient.txt']) },
+    goals: [{
+      label: 'Unstage secret-ingredient.txt',
+      test: n => !n.staged.includes('secret-ingredient.txt') && n.untracked.includes('secret-ingredient.txt'),
+    }],
+  },
+  {
+    id: 'gitignore', title: 'Keep it secret: .gitignore', body: l12,
+    setup: async t => { await baseline(t); await t.write('secret-ingredient.txt', SECRET) },
+    goals: [
+      {
+        label: 'Add secret-ingredient.txt to .gitignore',
+        test: n => (n.files['.gitignore'] ?? '').split(/\r?\n/).map(l => l.trim()).includes('secret-ingredient.txt'),
+      },
+      { label: 'Commit your .gitignore file', test: n => n.committed.includes('.gitignore') },
     ],
   },
 ]
