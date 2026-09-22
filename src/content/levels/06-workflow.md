@@ -1,10 +1,8 @@
 # The three-step workflow
 
-Your files move through three places in git. Once you understand these, most of git makes sense:
+Your files move through three places in git.
 
-```
-Working directory  --git add-->  Staging area  --git commit-->  Repository
-```
+{{WORKFLOW_IMAGE}}
 
 1. **Working directory**: the files in your project folder, where you create and edit things. New files show up here as **U** (untracked), and edited files as **M** (modified).
 2. **Staging area**: a waiting room for the changes you've chosen to include in your next commit. Running `git add` moves a file here.
@@ -12,9 +10,14 @@ Working directory  --git add-->  Staging area  --git commit-->  Repository
 
 This is why there are two steps to save your work: you first choose *what* goes in (`git add`), then you save it (`git commit`).
 
-There are three new files in your project now, and all of them start in the working directory. Move `index.html` through the whole workflow:
+<hr>
+<br>
 
-1. Stage it: `git add index.html`
-2. Commit it: `git commit -m "add index.html"`
+This repository is for a pizza restaurant called "The Brick Oven". Three new files have been created. As you can see, they have a **U** so they are untracked and only exist on our computer, aka our *working directory*.
+
+Move `menu.txt` through the whole workflow:
+
+1. Stage it: `git add menu.txt`
+2. Commit it: `git commit -m "add menu"`
 
 Watch what happens in Source Control as you go. The other two files stay untracked, because you didn't add them.

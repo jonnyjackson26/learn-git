@@ -9,7 +9,13 @@ import l2 from './levels/02-repo.md?raw'
 import l3 from './levels/03-stage.md?raw'
 import l4 from './levels/04-commit.md?raw'
 import l5 from './levels/05-log.md?raw'
-import l6 from './levels/06-workflow.md?raw'
+import l6raw from './levels/06-workflow.md?raw'
+import workflowImg from './images/three-step-workflow.png'
+
+const l6 = l6raw.replace(
+  '{{WORKFLOW_IMAGE}}',
+  `<img src="${workflowImg}" alt="Working directory, then git add, to Staging area, then git commit, to Repository" class="level-img" />`,
+)
 
 /**
  * HOW TO ADD A LEVEL  (levels are numbered from 0, by position in `levels`)
@@ -65,10 +71,10 @@ export async function setupLevel(level: Level) {
   await level.setup(tools)
 }
 
-const README = '# Sample project\n\nA tiny project to practice git with.\n'
-const INDEX = '<!doctype html>\n<html>\n  <head>\n    <title>My page</title>\n    <link rel="stylesheet" href="style.css" />\n  </head>\n  <body>\n    <h1>Hello, git!</h1>\n  </body>\n</html>\n'
-const STYLE = 'body {\n  font-family: sans-serif;\n}\n'
-const NOTES = 'Things to remember:\n- commit early\n- commit often\n'
+const README = 'THE BRICK OVEN\n\nA neighborhood pizza restaurant serving\npizza, calzones, salads, and desserts.\n\nWelcome!\n'
+const MENU = 'THE BRICK OVEN MENU\n\nPIZZA\nMargherita ........ $14\nPepperoni .......... $16\nSupreme ............ $18\nVegetarian ......... $16\n\nSIDES\nGarlic Knots ....... $6\nHouse Salad ........ $7\n\nDESSERT\nCannoli ............ $5\n'
+const HOURS = 'HOURS\n\nMonday - Thursday: 11 AM - 9 PM\nFriday - Saturday: 11 AM - 10 PM\nSunday: 12 PM - 8 PM\n'
+const LOCATION = 'LOCATION\n\n123 Main Street\nProvo, Utah\n\nParking is available behind\nthe restaurant.\n'
 
 // each level builds on the previous one: a repo with README.md, staged, then committed
 const readmeOnly = async (t: SetupTools) => { await t.write('README.md', README) }
@@ -111,13 +117,13 @@ export const levels: Level[] = [
     id: 'workflow', title: 'The three-step workflow', body: l6,
     setup: async t => {
       await firstCommit(t)
-      await t.write('index.html', INDEX)
-      await t.write('style.css', STYLE)
-      await t.write('notes.txt', NOTES)
+      await t.write('menu.txt', MENU)
+      await t.write('hours.txt', HOURS)
+      await t.write('location.txt', LOCATION)
     },
     goals: [
-      { label: 'Stage index.html (working directory → staging area)', test: n => n.staged.includes('index.html') },
-      { label: 'Commit it (staging area → repository)', test: n => n.committed.includes('index.html') },
+      { label: 'Stage menu.txt (working directory → staging area)', test: n => n.staged.includes('menu.txt') },
+      { label: 'Commit it (staging area → repository)', test: n => n.committed.includes('menu.txt') },
     ],
   },
 ]
