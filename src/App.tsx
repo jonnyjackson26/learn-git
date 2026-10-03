@@ -5,7 +5,7 @@ import {
   FsNode, ROOT, basename, copyRec, dirname, exists, initWorkspace, join, langOf, mkdirp, pfs, readTree, rmrf,
 } from './fs'
 import {
-  StatusRow, commitAll, currentBranch, discardPaths, isRepo as checkRepo, stagePaths, statusRows, unstagePaths,
+  StatusRow, commitAll, currentBranch, discardPaths, isRepo as checkRepo, mergeState, stagePaths, statusRows, unstagePaths,
 } from './gitShell'
 import git from 'isomorphic-git'
 import { lfs } from './fs'
@@ -15,7 +15,7 @@ import { GraphRow, loadGraph } from './graph'
 import { Markdown } from './PageView'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
-import { levels, setupLevel } from './content/levels'
+import { levels, setupLevel, units } from './content/levels'
 import { Snapshot, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
@@ -52,6 +52,8 @@ export default function App() {
   const [repo, setRepo] = useState(false)
   const [branch, setBranch] = useState<string | null>(null)
   const [rows, setRows] = useState<StatusRow[]>([])
+  const [conflicts, setConflicts] = useState<string[]>([])
+  const [merging, setMerging] = useState(false)
   const [graph, setGraph] = useState<GraphRow[]>([])
   const [quick, setQuick] = useState<QuickState | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null)
@@ -125,8 +127,10 @@ export default function App() {
     if (r) {
       try { setRows(await statusRows()) } catch { setRows([]) }
       setBranch(await currentBranch())
+      const ms = await mergeState()
+      setMerging(!!ms); setConflicts(ms?.conflicts ?? [])
       try { setGraph(await loadGraph()) } catch { setGraph([]) }
-    } else { setRows([]); setBranch(null); setGraph([]) }
+    } else { setRows([]); setBranch(null); setGraph([]); setConflicts([]); setMerging(false) }
 
     // sync open tabs with disk
     const gone: string[] = []
@@ -164,8 +168,9 @@ export default function App() {
   const marks: GitMark = useMemo(() => {
     const m: GitMark = {}
     for (const r of rows) m[r.file] = r.head === 0 && r.stage === 0 ? 'U' : r.head === 0 ? 'A' : r.workdir === 0 ? 'D' : 'M'
+    for (const f of conflicts) m[f] = 'C'
     return m
-  }, [rows])
+  }, [rows, conflicts])
 
   // ---------- tabs / files ----------
   const openFile = useCallback(async (p: string) => {
@@ -324,7 +329,7 @@ export default function App() {
     { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
     { label: 'Level: Select Level...', run: () => setQuick({
       placeholder: 'Go to level',
-      items: levels.map((l, i) => ({ label: i + '. ' + l.title, detail: completed.has(l.id) ? 'completed' : undefined, run: () => goToLevel(i) })),
+      items: levels.map((l, i) => ({ label: i + '. ' + l.title, detail: `Unit ${l.unit + 1}: ${units[l.unit].title}` + (completed.has(l.id) ? ' ✓' : ''), run: () => goToLevel(i) })),
     }) },
     { label: 'File: New File...', run: () => newFile(ROOT) },
     { label: 'File: New Folder...', run: () => newFolder(ROOT) },
@@ -434,13 +439,18 @@ export default function App() {
               const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
               setMenu({
                 x: r.left, y: r.bottom,
-                items: levels.map((l, i) => ({
-                  label: (i === levelIdx ? '▶' : completed.has(l.id) ? '✓' : '○') + '  ' + i + '. ' + l.title,
-                  run: () => goToLevel(i),
-                })),
+                items: units.flatMap((u, ui) => [
+                  ...(ui ? [{ sep: true }] : []),
+                  { header: true, label: `Unit ${ui + 1} · ${u.title}` },
+                  ...levels.map((l, i) => ({ l, i })).filter(({ l }) => l.unit === ui).map(({ l, i }) => ({
+                    label: (i === levelIdx ? '▶' : completed.has(l.id) ? '✓' : '○') + '  ' + i + '. ' + l.title,
+                    current: i === levelIdx,
+                    run: () => goToLevel(i),
+                  })),
+                ]),
               })
             }}>
-            Level {levelIdx}: {levels[levelIdx]?.title} ▾
+            Unit {(levels[levelIdx]?.unit ?? 0) + 1} · Level {levelIdx}: {levels[levelIdx]?.title} ▾
           </button>
         </div>
         <div className="menubar-right">
@@ -471,7 +481,7 @@ export default function App() {
                   toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
                 }} />
               <div className="sash-row" onMouseDown={dragPane('files')} />
-              <Scm isRepo={repo} branch={branch} rows={rows} open={scmOpen} setOpen={setScmOpen}
+              <Scm isRepo={repo} branch={branch} rows={rows} merging={merging} conflicts={conflicts} open={scmOpen} setOpen={setScmOpen}
                 style={!scmOpen ? { height: 'auto' } : repo && graphOpen ? { height: scmH } : { flex: '1 1 0' }}
                 onInit={scmInit}
                 onStage={f => gitDo(() => stagePaths(f))()} onUnstage={f => gitDo(() => unstagePaths(f))()}
@@ -547,7 +557,7 @@ export default function App() {
 
       <div className="statusbar">
         <div className="sb-left">
-          <span className="sb-item" onClick={() => setSidebar(true)}><BranchIcon /> {repo ? branch ?? 'HEAD' : 'no repo'}</span>
+          <span className="sb-item" onClick={() => setSidebar(true)}><BranchIcon /> {repo ? branch ?? 'detached HEAD' : 'no repo'}</span>
           {repo && <span className="sb-item">{changeCount} change{changeCount === 1 ? '' : 's'}</span>}
           {toast && <span className="sb-item toast">{toast}</span>}
         </div>

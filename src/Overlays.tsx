@@ -64,7 +64,7 @@ export function QuickInput({ q, close }: { q: QuickState; close: (cancelled: boo
   )
 }
 
-export interface MenuEntry { label?: string; shortcut?: string; run?: () => void; sep?: boolean; disabled?: boolean }
+export interface MenuEntry { label?: string; shortcut?: string; run?: () => void; sep?: boolean; disabled?: boolean; header?: boolean; current?: boolean }
 
 export function ContextMenu({ x, y, items, close }: { x: number; y: number; items: MenuEntry[]; close: () => void }) {
   useEffect(() => {
@@ -73,12 +73,15 @@ export function ContextMenu({ x, y, items, close }: { x: number; y: number; item
     window.addEventListener('blur', h)
     return () => { window.removeEventListener('mousedown', h); window.removeEventListener('blur', h) }
   }, [close])
-  const left = Math.min(x, window.innerWidth - 230), top = Math.min(y, window.innerHeight - items.length * 26 - 12)
+  const left = Math.min(x, window.innerWidth - 230), top = Math.max(4, Math.min(y, window.innerHeight - items.length * 26 - 12))
   return (
     <div className="menu" style={{ left, top }} onMouseDown={e => e.stopPropagation()}>
       {items.map((it, i) => it.sep
         ? <div key={i} className="menu-sep" />
-        : <div key={i} className={'menu-item' + (it.disabled ? ' disabled' : '')}
+        : it.header
+        ? <div key={i} className="menu-header">{it.label}</div>
+        : <div key={i} ref={it.current ? el => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+            className={'menu-item' + (it.disabled ? ' disabled' : '') + (it.current ? ' current' : '')}
             onClick={() => { if (it.disabled) return; close(); it.run?.() }}>
             <span>{it.label}</span><span className="shortcut">{it.shortcut}</span>
           </div>)}

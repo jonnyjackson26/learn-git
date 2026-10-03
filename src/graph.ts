@@ -41,8 +41,24 @@ export async function loadGraph(limit = 200): Promise<GraphRow[]> {
       })
     }
   }
-  // detached HEAD
-  if (headOid && !headBranch && commits.has(headOid)) refs.set(headOid, [...(refs.get(headOid) ?? []), 'HEAD'])
+  // detached HEAD: its commits may not be on any branch, so load them too
+  if (headOid && !headBranch) {
+    for (const c of await git.log({ fs, dir, ref: headOid, depth: limit })) {
+      if (!commits.has(c.oid)) commits.set(c.oid, {
+        oid: c.oid, parents: c.commit.parent, message: c.commit.message.split('\n')[0],
+        author: c.commit.author.name, time: c.commit.author.timestamp,
+      })
+    }
+    refs.set(headOid, ['HEAD', ...(refs.get(headOid) ?? [])])
+  }
+  // tags (annotated tags point at a tag object, so follow it to the commit)
+  for (const t of await git.listTags({ fs, dir })) {
+    try {
+      let oid = await git.resolveRef({ fs, dir, ref: 'refs/tags/' + t })
+      try { oid = (await git.readTag({ fs, dir, oid })).tag.object } catch { /* lightweight tag */ }
+      if (commits.has(oid)) refs.set(oid, [...(refs.get(oid) ?? []), 'tag: ' + t])
+    } catch { /* ignore */ }
+  }
 
   // topological order (children before parents), newest first among ready commits
   const childCount = new Map<string, number>()

@@ -8,8 +8,9 @@ Nothing you do here leaves your computer. There is no server.
 
 - **Edit files** in the editor and save with `Ctrl+S`
 - **Browse and manage files** in the Explorer (right-click for new file, rename, delete)
-- **Run git commands** in the terminal at the bottom. It only accepts `git` commands, plus `help` and `clear`
-- **See your work** in Source Control: staged and unstaged changes, and a graph of your commits
+- **Run git commands** in the terminal at the bottom. It only accepts `git` commands, plus `help`, `clear` and `continue`. Type `help` for the full list: staging and committing, branches and merges (including conflicts), revert, reset, stash, cherry-pick and tags
+- **Work through the levels**, grouped into units. Pick any level from the menu at the top
+- **See your work** in Source Control: staged and unstaged changes, and a graph of your commits, branches and tags
 - **Change the theme** with the button in the bottom-right corner
 
 ## Good to know

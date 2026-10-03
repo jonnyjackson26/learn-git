@@ -1,6 +1,6 @@
 import git from 'isomorphic-git'
 import { lfs, pfs, ROOT, join } from './fs'
-import { statusRows, isRepo, currentBranch, walk } from './gitShell'
+import { statusRows, isRepo, currentBranch, walk, mergeState, history } from './gitShell'
 
 /** A read-only picture of the workspace, used by level goals to decide if they're met. */
 export interface Snapshot {
@@ -18,6 +18,21 @@ export interface Snapshot {
   unstaged: string[]
   untracked: string[]
   tags: string[]
+  /** tag name -> subject of the commit it points at */
+  tagged: Record<string, string>
+  /** tags that carry their own message (git tag -a) */
+  annotatedTags: string[]
+  /** HEAD points at a commit, not a branch */
+  detached: boolean
+  /** a merge stopped on conflicts and hasn't been committed or aborted */
+  merging: boolean
+  /** files still waiting for the conflict to be resolved and `git add`ed */
+  conflicts: string[]
+  stashes: number
+  /** commit subjects reachable from HEAD, newest first */
+  history: string[]
+  /** branch -> commit subjects reachable from it, newest first */
+  branchLogs: Record<string, string[]>
   /** path -> file contents on disk (excludes .git) */
   files: Record<string, string>
   /** terminal commands typed during the current level (set by the app, not by takeSnapshot) */
@@ -31,7 +46,8 @@ export async function takeSnapshot(): Promise<Snapshot> {
   }
   const snap: Snapshot = {
     isRepo: false, branch: null, branches: [], head: null, commits: 0, merges: 0,
-    staged: [], committed: [], unstaged: [], untracked: [], tags: [], files, commands: [],
+    staged: [], committed: [], unstaged: [], untracked: [], tags: [], tagged: {}, annotatedTags: [], detached: false,
+    merging: false, conflicts: [], stashes: 0, history: [], branchLogs: {}, files, commands: [],
   }
   if (!(await isRepo())) return snap
   snap.isRepo = true
@@ -41,13 +57,29 @@ export async function takeSnapshot(): Promise<Snapshot> {
   try { snap.committed = await git.listFiles({ fs, dir, ref: 'HEAD' }) } catch { /* no commits yet */ }
   try { snap.tags = await git.listTags({ fs, dir }) } catch { /* ignore */ }
   snap.branches = await git.listBranches({ fs, dir })
+  snap.detached = !snap.branch && !!snap.head
+  const subject = (m: string) => m.split('\n')[0]
 
   const seen = new Map<string, number>()
   for (const b of snap.branches) {
     try {
-      for (const c of await git.log({ fs, dir, ref: b, depth: 500 })) seen.set(c.oid, c.commit.parent.length)
+      const log = await history([b])
+      for (const c of log) seen.set(c.oid, c.commit.parent.length)
+      snap.branchLogs[b] = log.map(c => subject(c.commit.message))
     } catch { /* empty branch */ }
   }
+  if (snap.head) snap.history = (await history(['HEAD'])).map(c => subject(c.commit.message))
+  for (const t of snap.tags) {
+    try {
+      let oid = await git.resolveRef({ fs, dir, ref: 'refs/tags/' + t })
+      try { oid = (await git.readTag({ fs, dir, oid })).tag.object; snap.annotatedTags.push(t) } catch { /* lightweight */ }
+      snap.tagged[t] = subject((await git.readCommit({ fs, dir, oid })).commit.message)
+    } catch { /* ignore */ }
+  }
+  const ms = await mergeState()
+  snap.merging = !!ms
+  snap.conflicts = ms?.conflicts ?? []
+  try { snap.stashes = ((await git.stash({ fs, dir, op: 'list' })) as unknown as string[]).length } catch { /* none */ }
   snap.commits = seen.size
   snap.merges = [...seen.values()].filter(n => n > 1).length
 

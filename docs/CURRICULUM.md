@@ -1,45 +1,39 @@
-# Curriculum plan
+# Curriculum
 
-Levels 0–12 are done: init, staging, commits, log, the three-step workflow, restore, diff, unstage and .gitignore.
-The rest stays in The Brick Oven story and only uses what isomorphic-git (v1.42) can do in the browser.
+30 levels in 6 units, all set in The Brick Oven pizza restaurant. Each unit starts from where the previous one ended.
+Everything runs locally on isomorphic-git (v1.42). Remotes (clone/push/pull) are on hold, because isomorphic-git
+can only reach a remote over HTTP, which would need a server.
 
-Order: **Branches → Undo → (later) Remotes**.
+Levels are defined in `src/content/levels.ts` (the `units` array) with their text in `src/content/levels/NN-*.md`.
+Progress is saved by level number, so new levels go at the end.
 
-## Unit 3: Branches
+| Unit | Levels | Teaches |
+|------|--------|---------|
+| 1. Getting started | 0–5 | init, what a repo is, add, commit, log |
+| 2. The everyday workflow | 6–12 | the three-step workflow, staging several files, modified vs untracked, restore, diff / diff --staged, unstaging, .gitignore |
+| 3. Branching & merging | 13–19 | branches and HEAD, branch / switch / switch -c, committing on a branch, fast-forward merge, merge commit, branch -d / -D, merge conflicts (resolve, add, commit, merge --abort) |
+| 4. Undoing & time travel | 20–25 | show (hashes, HEAD~n, rev:file), detached HEAD, commit --amend, revert, reset --soft/--mixed/--hard, stash / stash pop |
+| 5. Cherry-pick & tags | 26–28 | cherry-pick, lightweight tags, annotated tags, tagging old commits, tag -d |
+| 6. Final project | 29 | open a second location: branch, commit, merge, a conflict, delete branches, annotated tag. No step-by-step commands |
 
-| # | Level | Story | Goals | Engine work |
-|---|-------|-------|-------|-------------|
-| 13 | What is a branch? | Read the `main` label in the Graph | run `git branch` | none |
-| 14 | Create and switch | Start working on fall specials | `git switch -c fall-specials` (on that branch) | none |
-| 15 | Commit on a branch | Add `specials.txt`, switch to `main` and watch the file disappear | commit on `fall-specials`, then switch back to `main` | none |
-| 16 | Fast-forward merge | Specials are ready to launch | `main` contains the specials commit | the merge output should say `Fast-forward` |
-| 17 | Divergent history | Hours change on `main` while desserts change on a branch | a merge commit with 2 parents | check that the Graph draws the merge lanes |
-| 18 | Clean up | The branch is merged | `git branch -d` | refuse to delete an unmerged branch (`isDescendent`) |
-| 19 | Merge conflict | Two branches set different Margherita prices | resolve the markers, `git add`, `git commit` | `merge({abortOnConflict:false})`, track the merge state (our own MERGE_HEAD), commit with 2 parents, `merge --abort` (`abortMerge`), show "both modified" in status and Source Control |
+## Engine notes (`src/gitShell.ts`)
 
-## Unit 4: Going back in time
+- **Merge conflicts** use `merge({ abortOnConflict: false })`, which leaves conflict markers. isomorphic-git doesn't
+  record the merge in progress, so the shell writes `MERGE_HEAD` / `MERGE_MSG`, plus its own `LG_CONFLICTS`
+  (files not yet `git add`ed) and `LG_MERGE_NEW`. `commitAll` finishes the merge with two parents. `merge --abort`
+  uses `abortMerge`.
+- **Revert** isn't in isomorphic-git. The shell writes a commit whose parent is the commit being reverted and whose
+  tree is that commit's parent, then cherry-picks it. That's a real three-way revert.
+- **Reset** is `writeRef`, plus resetting the index (mixed), plus a force checkout (hard).
+- **Log** uses its own `history()`, because isomorphic-git's log repeats commits reachable through both sides of a merge.
+- Revisions accept hashes, branches, tags, `HEAD~n` and `HEAD^`.
 
-| # | Level | Story | Goals | Engine work |
-|---|-------|-------|-------|-------------|
-| 20 | Inspect a commit | What changed in "update sunday hours"? | `git show <hash>` | `show` prints the diff against its parent |
-| 21 | Detached HEAD | Look at the menu as it was before | `git checkout <hash>`, then `git switch main` | status says "HEAD detached at …", and so does the Graph |
-| 22 | Amend | Typo in the last commit message, or a forgotten file | `git commit --amend` | the native `commit({amend:true})` |
-| 23 | Revert | A bad price change was committed | `git revert <hash>` creates a new commit | **not native**: build it from the parent's blobs for the files that changed. Simple cases only |
-| 24 | Reset | Throw away the last commit(s) | `reset --soft HEAD~1`, then `reset --hard` | `writeRef` + `checkout({force})`, parse `HEAD~n` |
-| 25 | Stash | You're halfway through an edit when an urgent hours fix comes in | `stash`, fix and commit, `stash pop` | the native `stash` (push/pop/list/drop) |
+## Testing levels
 
-Possible extra: `cherry-pick` (native) to copy one fix onto another branch.
+Each level was checked by running its setup and a scripted solution in Node: isomorphic-git on the real filesystem,
+with `src/fs.ts` swapped out. Every goal passed, and no goal was already met at the start of its level.
 
-## Capstone (26)
+## Later
 
-"Open a second location": no step-by-step instructions. Branch, edit several files, hit a conflict, merge, and tag `v1.0`.
-
-## Later: Remotes
-
-On hold. isomorphic-git only talks to remotes over HTTP, so it would need a server or CORS proxy. If we come back to it, a simulated in-browser `origin` with a scripted teammate would keep the app offline.
-
-## Cross-cutting tasks
-
-- Level setups need a `branch` + `commit` helper that can build branched histories (`SetupTools.branch` exists already).
-- Snapshot already has `branch`, `branches`, `merges` and `tags`. It still needs `detached`, `mergeInProgress`, `conflicted` and `stashCount` so that goals can test them.
-- Update `help` and `help.md` as commands are added (also listed in TODO.md).
+- Remotes: a simulated in-browser `origin` with a scripted teammate (fetch, pull, push, rejected push).
+- Interactive rebase isn't available in isomorphic-git.

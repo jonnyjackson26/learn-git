@@ -104,7 +104,9 @@ ${r.message}`}>
             <circle cx={x(r.lane)} cy={mid} r={r.isHead ? 5 : 4} fill={col(r.lane)} stroke={r.isHead ? 'var(--fg)' : 'none'} strokeWidth="1.5" />
           </svg>
           <span className="graph-msg">{r.message}</span>
-          {r.refs.map(n => <span key={n} className={'ref-pill' + (r.isHead ? ' head' : '')}>{n}</span>)}
+          {r.refs.map(n => n.startsWith('tag: ')
+            ? <span key={n} className="ref-pill tag" title={n}>{n.slice(5)}</span>
+            : <span key={n} className={'ref-pill' + (r.isHead ? ' head' : '')}>{n}</span>)}
         </div>
       ))}
       {open && graph.length === 0 && <div className="empty-note">No commits yet.</div>}
@@ -120,11 +122,13 @@ const letter = (r: StatusRow, staged: boolean) => {
 
 export function Scm(props: {
   isRepo: boolean; branch: string | null; rows: StatusRow[]
+  /** a merge is in progress; `conflicts` are the files not yet resolved with git add */
+  merging: boolean; conflicts: string[]
   open: boolean; setOpen: (o: boolean) => void; style?: React.CSSProperties
   onInit: () => void; onStage: (f: string[]) => void; onUnstage: (f: string[]) => void
   onDiscard: (f: string[]) => void; onCommit: (msg: string) => Promise<void>; onOpen: (rel: string) => void
 }) {
-  const { isRepo, branch, rows, open, setOpen, style, onInit, onStage, onUnstage, onDiscard, onCommit, onOpen } = props
+  const { isRepo, branch, rows, merging, conflicts, open, setOpen, style, onInit, onStage, onUnstage, onDiscard, onCommit, onOpen } = props
   const [msg, setMsg] = useState('')
   const header = (count?: number) => (
     <div className="side-section scm-head" onClick={() => setOpen(!open)}>
@@ -147,16 +151,21 @@ export function Scm(props: {
     )
   }
   // staged: index differs from HEAD; changes: workdir differs from index
-  const staged = rows.filter(r => r.stage !== r.head && !(r.head === 1 && r.stage === 1) && !(r.head === 0 && r.stage === 0))
-  const changes = rows.filter(r => (r.head === 0 && r.stage === 0) || r.workdir !== r.stage)
+  // conflicted files get their own section until they're resolved
+  const merge = rows.filter(r => conflicts.includes(r.file))
+  const rest = rows.filter(r => !conflicts.includes(r.file))
+  const staged = rest.filter(r => r.stage !== r.head && !(r.head === 1 && r.stage === 1) && !(r.head === 0 && r.stage === 0))
+  const changes = rest.filter(r => (r.head === 0 && r.stage === 0) || r.workdir !== r.stage)
   const commit = async () => { if (msg.trim()) { await onCommit(msg.trim()); setMsg('') } }
 
-  const List = ({ title, list, isStaged }: { title: string; list: StatusRow[]; isStaged: boolean }) => (
+  const List = ({ title, list, isStaged, isMerge = false }: { title: string; list: StatusRow[]; isStaged: boolean; isMerge?: boolean }) => (
     <>
       <div className="side-section">
         <b>{title}</b><span className="badge">{list.length}</span><span className="spacer" />
         <span className="actions">
-          {isStaged
+          {isMerge
+            ? <button title="Mark All Resolved (Stage)" onClick={() => onStage(list.map(r => r.file))}><PlusIcon /></button>
+            : isStaged
             ? <button title="Unstage All" onClick={() => onUnstage(list.map(r => r.file))}><MinusIcon /></button>
             : <>
                 <button title="Discard All" onClick={() => onDiscard(list.map(r => r.file))}><UndoIcon /></button>
@@ -165,14 +174,16 @@ export function Scm(props: {
         </span>
       </div>
       {list.map(r => {
-        const l = letter(r, isStaged)
+        const l = isMerge ? 'C' : letter(r, isStaged)
         return (
           <div key={r.file} className="tree-row scm-row" onClick={() => onOpen(r.file)}>
             <FileGlyph name={r.file} />
             <span className="tree-name">{r.file.split('/').pop()}</span>
             <span className="scm-dir">{r.file.includes('/') ? r.file.replace(/\/[^/]*$/, '') : ''}</span>
             <span className="actions row-actions" onClick={e => e.stopPropagation()}>
-              {isStaged
+              {isMerge
+                ? <button title="Mark Resolved (Stage)" onClick={() => onStage([r.file])}><PlusIcon /></button>
+                : isStaged
                 ? <button title="Unstage" onClick={() => onUnstage([r.file])}><MinusIcon /></button>
                 : <>
                     <button title="Discard Changes" onClick={() => onDiscard([r.file])}><UndoIcon /></button>
@@ -197,8 +208,9 @@ export function Scm(props: {
           onChange={e => setMsg(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit() } }}
         />
-        <button className="btn full" disabled={!msg.trim() || !staged.length} onClick={commit}><CheckIcon /> Commit</button>
+        <button className="btn full" disabled={!msg.trim() || (!staged.length && !merging) || merge.length > 0} onClick={commit}><CheckIcon /> Commit</button>
       </div>
+      {merge.length > 0 && <List title="Merge Changes" list={merge} isStaged={false} isMerge />}
       {staged.length > 0 && <List title="Staged Changes" list={staged} isStaged />}
       <List title="Changes" list={changes} isStaged={false} />
       {!staged.length && !changes.length && <div className="empty-note">No changes detected.</div>}
