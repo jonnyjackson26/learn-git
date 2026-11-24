@@ -20,7 +20,7 @@ Put a line like this in a level's markdown (`src/content/levels/*.md`):
 {{demo init-button | Or click Initialize Repository}}
 ```
 
-Consecutive demo lines appear side by side. Backticks in a caption become inline code.
+Consecutive demo lines appear side by side, inside a collapsed "Help" section. Backticks in a caption become inline code.
 
 ## Writing a new demo
 

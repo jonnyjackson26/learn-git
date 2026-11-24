@@ -18,7 +18,7 @@ const OVERLAY_CSS = `
   #demo-ripple { position: fixed; z-index: 99998; pointer-events: none; border-radius: 50%;
     border: 3px solid #ffd33d; box-sizing: border-box; opacity: 0; }
   /* Don't show the lesson's own demo videos inside a recording. */
-  .demo-row { display: none !important; }
+  .demo-help, .demo-row { display: none !important; }
 `
 const CURSOR_SVG = `<svg viewBox="0 0 22 22" width="22" height="22"><path d="M2 2 L2 18 L6.5 14 L9.5 20.5 L12.5 19 L9.6 12.8 L15.5 12.8 Z"
   fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>`

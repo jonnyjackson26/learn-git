@@ -1,5 +1,6 @@
 // Turns `{{demo NAME | Caption}}` lines in level markdown into looping demo videos.
-// Consecutive demo lines are grouped into one row and shown side by side.
+// Consecutive demo lines are grouped into one row, shown side by side inside a collapsed
+// "Help" section.
 // Videos live in ./demos/NAME.mp4 and are recorded by /scripts/demos.
 
 const videos = import.meta.glob<string>('./demos/*.mp4', { eager: true, query: '?url', import: 'default' })
@@ -20,7 +21,7 @@ export function renderDemos(markdown: string): string {
   const out: string[] = []
   let row: string[] = []
   const flush = () => {
-    if (row.length) out.push('', `<div class="demo-row">${row.join('')}</div>`, '')
+    if (row.length) out.push('', `<details class="demo-help"><summary>Help</summary><div class="demo-row">${row.join('')}</div></details>`, '')
     row = []
   }
   for (const line of markdown.split(/\r?\n/)) {
