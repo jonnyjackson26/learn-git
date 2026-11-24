@@ -34,6 +34,7 @@ import l27 from './levels/27-tag.md?raw'
 import l28 from './levels/28-annotated-tag.md?raw'
 import l29 from './levels/29-capstone.md?raw'
 import workflowImg from './images/three-step-workflow.png'
+import { renderDemos } from './demos'
 
 const l6 = l6raw.replace(
   '{{WORKFLOW_IMAGE}}',
@@ -54,6 +55,10 @@ const l6 = l6raw.replace(
  *  Goal tests get (now, start): see Snapshot in ../snapshot.ts. `now.commands` holds the
  *  terminal commands typed during this level; `ranGit(now, 'status')` checks for one.
  *  Levels are saved by number, so add new levels at the end to keep players' progress valid.
+ *
+ *  DEMO VIDEOS: a line `{{demo NAME | Caption}}` in a level's markdown shows the looping clip
+ *  ./demos/NAME.mp4. Consecutive demo lines sit side by side. Clips are recorded by scripts in
+ *  /scripts/demos (see the README there).
  */
 
 export interface SetupTools {
@@ -562,7 +567,7 @@ export const units: Unit[] = [
 ]
 
 /** every level in order, numbered from 0 */
-export const levels: Level[] = units.flatMap((u, unit) => u.levels.map(l => ({ ...l, unit })))
+export const levels: Level[] = units.flatMap((u, unit) => u.levels.map(l => ({ ...l, body: renderDemos(l.body), unit })))
 
 // re-exported so level authors can import everything they need from one place
 export { changedFiles, ranGit }
