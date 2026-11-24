@@ -8,6 +8,12 @@ export const VIEWPORT = { width: 1280, height: 720 }
 export const ASPECT = 16 / 9
 /** The whole app, i.e. no zoom. */
 export const FULL = { x: 0, y: 0, w: VIEWPORT.width, h: VIEWPORT.height }
+/** Panel top for terminal demos: makes the terminal 250px tall, which fits a 16:9 crop exactly. */
+export const TERMINAL_PANEL_TOP = 448
+/** Camera framing exactly the terminal panel (after resizePanel(TERMINAL_PANEL_TOP)). */
+export const TERMINAL_CAMERA = { x: 310, y: 448, w: 444 }
+/** Camera framing the Source Control panel. */
+export const SCM_CAMERA = { x: 10, y: 230, w: 448 }
 
 const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const lerp = (a, b, t) => a + (b - a) * t
@@ -156,11 +162,13 @@ export class Director {
     const from = { ...this.camera }
     const target = { x: to.x, y: to.y, w: to.w, h: to.w / ASPECT }
     // Interpolate scale geometrically so zoom speed feels constant.
+    const samePosScale = Math.abs(from.w - target.w) < 0.5 // a pure pan
     await this.tween(secs, t => {
       const w = Math.exp(lerp(Math.log(from.w), Math.log(target.w), t))
-      const k = from.w === target.w ? t : (from.w - w) / (from.w - target.w)
+      const k = samePosScale ? t : (from.w - w) / (from.w - target.w)
       this.camera = { x: lerp(from.x, target.x, k), y: lerp(from.y, target.y, k), w, h: w / ASPECT }
     })
+    this.camera = target // land exactly, free of float drift
   }
 
   // ---------- cursor ----------
