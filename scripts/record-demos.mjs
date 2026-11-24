@@ -43,9 +43,11 @@ try {
     try {
       process.stdout.write(`${name}: recording... `)
       await page.goto(url)
-      const d = new Director(page, framesDir)
+      const d = new Director(page, framesDir, outDir)
       const run = (await import(pathToFileURL(join(demosDir, `${name}.mjs`)).href)).default
       await run(d)
+      if (d.stills) process.stdout.write(`stills: ${d.stills.map(s => s + '.png').join(', ')}. `)
+      if (d.n === 0) { console.log(); continue } // stills only, no video
       const secs = d.n / FPS
       process.stdout.write(`${d.n} frames (${secs.toFixed(1)}s), encoding... `)
       const out = join(outDir, `${name}.mp4`)

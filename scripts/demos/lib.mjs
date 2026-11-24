@@ -17,16 +17,19 @@ const OVERLAY_CSS = `
     pointer-events: none; transform-origin: 2px 2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
   #demo-ripple { position: fixed; z-index: 99998; pointer-events: none; border-radius: 50%;
     border: 3px solid #ffd33d; box-sizing: border-box; opacity: 0; }
-  /* Don't show the lesson's own demo videos inside a recording. */
+  #demo-highlight { position: fixed; z-index: 99997; pointer-events: none; border-radius: 4px;
+    border: 2px solid #ffd33d; box-shadow: 0 0 0 3px rgba(255, 211, 61, .25); }
+  /* Don't show the lesson's own demo media inside a recording. */
   .demo-help, .demo-row { display: none !important; }
 `
 const CURSOR_SVG = `<svg viewBox="0 0 22 22" width="22" height="22"><path d="M2 2 L2 18 L6.5 14 L9.5 20.5 L12.5 19 L9.6 12.8 L15.5 12.8 Z"
   fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>`
 
 export class Director {
-  constructor(page, framesDir) {
+  constructor(page, framesDir, outDir) {
     this.page = page
     this.framesDir = framesDir
+    this.outDir = outDir
     this.n = 0
     this.camera = { ...FULL }
     this.cursor = { x: 760, y: 470, scale: 1, visible: true }
@@ -44,6 +47,45 @@ export class Director {
     await page.mouse.move(VIEWPORT.width - 2, VIEWPORT.height - 2)
     await page.waitForTimeout(800) // let the workspace settle
     await this.addOverlay()
+  }
+
+  /** Run a terminal command instantly, without recording it (for setting up a still). */
+  async runCommand(line) {
+    const { page } = this
+    await page.click('.xterm')
+    await page.keyboard.type(line)
+    await page.keyboard.press('Enter')
+    await page.mouse.move(VIEWPORT.width - 2, VIEWPORT.height - 2)
+    await page.waitForTimeout(600)
+  }
+
+  /**
+   * Save a still image to src/content/demos/NAME.png.
+   * rect: {x, y, w, h} in viewport px. Options: highlight = a locator to outline in yellow.
+   */
+  async still(name, rect, { highlight } = {}) {
+    const { page } = this
+    await page.evaluate(() => {
+      for (const id of ['demo-cursor', 'demo-ripple']) document.getElementById(id).style.display = 'none'
+    })
+    if (highlight) {
+      const bb = await highlight.boundingBox()
+      await page.evaluate(bb => {
+        const h = document.createElement('div'); h.id = 'demo-highlight'
+        Object.assign(h.style, { left: bb.x + 5 + 'px', top: bb.y + 'px', width: bb.width - 12 + 'px', height: bb.height + 'px' })
+        document.body.appendChild(h)
+      }, bb)
+    }
+    await page.screenshot({
+      path: `${this.outDir}/${name}.png`,
+      clip: { x: rect.x, y: rect.y, width: rect.w, height: rect.h },
+      animations: 'disabled',
+    })
+    await page.evaluate(() => {
+      document.getElementById('demo-highlight')?.remove()
+      document.getElementById('demo-cursor').style.display = ''
+    })
+    this.stills = [...(this.stills ?? []), name]
   }
 
   /** Drag the terminal panel's top edge to y (viewport px). Do this before recording starts. */

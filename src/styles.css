@@ -154,7 +154,9 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .demo-help .demo-row { margin: 0; padding: 12px; }
 .demo-row { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
 .demo { flex: 1 1 240px; max-width: 420px; margin: 0; }
-.demo video { display: block; width: 100%; border-radius: 4px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
+.image-row { justify-content: center; }
+.image-row .demo { flex: 0 1 260px; }
+.demo img, .demo video { display: block; width: 100%; border-radius: 4px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
 .demo figcaption { margin-top: 6px; font-size: 12px; opacity: .8; text-align: center; }
 .demo.missing { padding: 12px; border: 1px dashed var(--border); border-radius: 4px; }
 .page a { color: var(--accent); }
