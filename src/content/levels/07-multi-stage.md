@@ -16,6 +16,10 @@ git add .
 
 stages *every* changed file in the current folder — not just these two. The period (`.`) means "everything here." It's convenient, but be careful with it on a real project: it's easy to accidentally stage a file you didn't mean to commit yet.
 
+{{demo stage-all-terminal | Stage everything with `git add .`}}
+{{demo stage-all-button | Or hover Changes and click Stage All (+)}}
+
+
 Stage and commit both files:
 
 ```

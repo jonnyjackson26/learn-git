@@ -35,16 +35,26 @@ Copy an existing demo and change the steps. A demo is an async function that get
 | Call | What it does |
 | --- | --- |
 | `d.openLevel(n)` | Open level `n` in a fresh workspace. Call first. |
-| `d.resizePanel(y)` | Drag the terminal panel's top edge to `y` before recording. |
+| `d.startInTerminal()` | Standard terminal opening: taller panel, full view, zoom in, click to focus. |
+| `d.typeCommand(line)` | Type a command at a readable pace and press Enter. |
 | `d.hold(secs)` | Record without changes (pauses). |
-| `d.zoomTo({ x, y, w })` | Smoothly zoom the camera to a 16:9 region of the 1280×720 app. |
+| `d.zoomTo({ x, y, w })` | Smoothly zoom/pan the camera to a 16:9 region of the 1280×720 app. |
 | `d.moveTo(locatorOrPoint, secs)` | Glide the cursor there. Hover styles apply. |
 | `d.moveBy(dx, dy)` | Nudge the cursor, e.g. off text it would cover. |
-| `d.click()` | Click with a press animation and a yellow ripple. |
+| `d.click()` / `d.click({ double: true })` | Click (or double-click) with a press animation and a yellow ripple. |
+| `d.rightClick()` | Right-click, e.g. to open a context menu. |
+| `d.drag(from, to)` | Press, glide and release, e.g. to select lines of text. |
 | `d.type(text, cps)` / `d.press(key)` | Type at a readable pace / press a key. |
-| `d.runCommand(line)` | Run a terminal command instantly, unrecorded (setup for a still). |
-| `d.still(name, { x, y, w, h }, { highlight })` | Save a screenshot as `NAME.png`, optionally outlining a locator in yellow. |
+| `d.key('Control+S', 'Ctrl + S')` | Press a shortcut and show it on screen as a keycap. |
+| `d.textPoint(locator, text)` | Screen point of some text inside an element (e.g. a word in an editor line). |
+| `d.runCommand(line)` | Run a terminal command instantly, unrecorded (setup). |
+| `d.resizePanel(y)` | Drag the terminal panel's top edge to `y` before recording. |
+| `d.still(name, rect, { highlight })` | Save a screenshot as `NAME.png`. `rect` can be an array to stack areas (e.g. Explorer + status bar); `highlight` outlines locators in yellow. |
 | `d.page` | The Playwright page, for waiting on results. |
+
+Ready-made cameras in `lib.mjs`: `TERMINAL_CAMERA`, `EXPLORER_CAMERA`, `EDITOR_CAMERA`,
+`SCM_CAMERA` and `GRAPH_CAMERA`. Confirm popups (like "Discard changes?") are accepted
+automatically, because native popups can't be filmed.
 
 A script that only calls `d.still` produces images and no video (see `explorer-before-after.mjs`).
 

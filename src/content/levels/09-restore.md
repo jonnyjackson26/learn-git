@@ -10,4 +10,8 @@ Good news: since the typo was never staged or committed, git can just throw it a
 git restore menu.txt
 ```
 
+{{demo restore-terminal | Run `git restore menu.txt`}}
+{{demo discard-button | Or hover the file and click Discard Changes}}
+
+
 Check `menu.txt` again — the price is back to normal, and the **M** is gone.

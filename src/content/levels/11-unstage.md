@@ -8,4 +8,8 @@ Nobody outside the kitchen should ever see this file. Let's get it back out of s
 git restore --staged secret-ingredient.txt
 ```
 
+{{demo unstage-terminal | Run `git restore --staged secret-ingredient.txt`}}
+{{demo unstage-button | Or hover the staged file and click Unstage (−)}}
+
+
 Check Source Control — the file drops back down to **U** (untracked). It still exists on your computer; git has just forgotten it was ever staged.

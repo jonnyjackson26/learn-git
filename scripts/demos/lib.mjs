@@ -12,11 +12,20 @@ export const FULL = { x: 0, y: 0, w: VIEWPORT.width, h: VIEWPORT.height }
 export const TERMINAL_PANEL_TOP = 448
 /** Camera framing exactly the terminal panel (after resizePanel(TERMINAL_PANEL_TOP)). */
 export const TERMINAL_CAMERA = { x: 310, y: 448, w: 444 }
+/** Camera framing the Explorer (file list) at the top of the sidebar. */
+export const EXPLORER_CAMERA = { x: 10, y: 30, w: 448 }
+/** Camera framing the top-left of the editor, including its tabs (open files). */
+export const EDITOR_CAMERA = { x: 308, y: 32, w: 560 }
 /** Camera framing the Source Control panel. */
 export const SCM_CAMERA = { x: 10, y: 230, w: 448 }
 /** Camera framing the bottom of Source Control plus the top of the Graph panel (new commits).
  *  Kept inside the sidebar column so the terminal panel never shows. */
 export const GRAPH_CAMERA = { x: 10, y: 382, w: 298 }
+
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const lerp = (a, b, t) => a + (b - a) * t
@@ -26,7 +35,10 @@ const OVERLAY_CSS = `
     pointer-events: none; transform-origin: 2px 2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
   #demo-ripple { position: fixed; z-index: 99998; pointer-events: none; border-radius: 50%;
     border: 3px solid #ffd33d; box-sizing: border-box; opacity: 0; }
-  #demo-highlight { position: fixed; z-index: 99997; pointer-events: none; border-radius: 4px;
+  #demo-key { position: fixed; z-index: 99999; pointer-events: none; transform-origin: 0 0;
+    font: 600 22px/1 system-ui, sans-serif; color: #fff; background: rgba(30, 30, 30, .92);
+    border: 2px solid #ffd33d; border-radius: 8px; padding: 8px 14px; white-space: nowrap; display: none; }
+  #demo-highlight, .demo-highlight { position: fixed; z-index: 99997; pointer-events: none; border-radius: 4px;
     border: 2px solid #ffd33d; box-shadow: 0 0 0 3px rgba(255, 211, 61, .25); }
   /* Don't show the lesson's own demo media inside a recording. */
   .demo-help, .demo-row { display: none !important; }
@@ -43,6 +55,9 @@ export class Director {
     this.camera = { ...FULL }
     this.cursor = { x: 760, y: 470, scale: 1, visible: true }
     this.ripple = null
+    this.keycap = null
+    // Accept confirm() popups (e.g. "Discard changes?"); native dialogs can't be filmed anyway.
+    page.on('dialog', dlg => dlg.accept())
   }
 
   // ---------- setup ----------
@@ -70,31 +85,69 @@ export class Director {
 
   /**
    * Save a still image to src/content/demos/NAME.png.
-   * rect: {x, y, w, h} in viewport px. Options: highlight = a locator to outline in yellow.
+   * rect: {x, y, w, h} in viewport px, or an array of rects of equal width, stacked top to bottom
+   * (e.g. the Explorer plus the status bar). Options: highlight = a locator, { loc, inset }, or an
+   * array of them, to outline in yellow; inset = px to pull outlines in from the left/right edges.
    */
-  async still(name, rect, { highlight } = {}) {
+  async still(name, rect, { highlight, inset = 6 } = {}) {
     const { page } = this
     await page.evaluate(() => {
-      for (const id of ['demo-cursor', 'demo-ripple']) document.getElementById(id).style.display = 'none'
+      for (const id of ['demo-cursor', 'demo-ripple', 'demo-key']) document.getElementById(id).style.display = 'none'
     })
-    if (highlight) {
-      const bb = await highlight.boundingBox()
-      await page.evaluate(bb => {
-        const h = document.createElement('div'); h.id = 'demo-highlight'
-        Object.assign(h.style, { left: bb.x + 5 + 'px', top: bb.y + 'px', width: bb.width - 12 + 'px', height: bb.height + 'px' })
+    for (const h of [highlight ?? []].flat()) {
+      // Each highlight is a locator, or { loc, inset } to override the inset for that one.
+      const loc = h.loc ?? h
+      const bb = await loc.boundingBox()
+      const ins = h.inset ?? inset
+      await page.evaluate(({ bb, inset }) => {
+        const h = document.createElement('div'); h.className = 'demo-highlight'
+        Object.assign(h.style, { position: 'fixed', left: bb.x + inset + 'px', top: bb.y + 'px',
+          width: bb.width - 2 * inset + 'px', height: bb.height + 'px' })
         document.body.appendChild(h)
-      }, bb)
+      }, { bb, inset: ins })
     }
-    await page.screenshot({
-      path: `${this.outDir}/${name}.png`,
-      clip: { x: rect.x, y: rect.y, width: rect.w, height: rect.h },
-      animations: 'disabled',
-    })
+    const rects = [rect].flat()
+    const shot = (r, path) => page.screenshot({ path, clip: { x: r.x, y: r.y, width: r.w, height: r.h }, animations: 'disabled' })
+    const out = `${this.outDir}/${name}.png`
+    if (rects.length === 1) await shot(rects[0], out)
+    else {
+      const tmp = mkdtempSync(join(tmpdir(), 'demo-still-'))
+      const parts = []
+      for (const [i, r] of rects.entries()) { parts.push(join(tmp, `${i}.png`)); await shot(r, parts.at(-1)) }
+      // Stack with a transparent gap between parts so they read as separate areas.
+      const pads = parts.map((_, i) => i < parts.length - 1
+        ? `[${i}]format=rgba,pad=iw:ih+18:0:0:color=0x00000000[p${i}]` : `[${i}]format=rgba[p${i}]`)
+      const filter = `${pads.join(';')};${parts.map((_, i) => `[p${i}]`).join('')}vstack=${parts.length}`
+      const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...parts.flatMap(p => ['-i', p]), '-filter_complex', filter, out])
+      rmSync(tmp, { recursive: true, force: true })
+      if (r.status !== 0) throw new Error('ffmpeg failed to stack still: ' + r.stderr)
+    }
     await page.evaluate(() => {
-      document.getElementById('demo-highlight')?.remove()
+      document.querySelectorAll('.demo-highlight').forEach(e => e.remove())
       document.getElementById('demo-cursor').style.display = ''
     })
     this.stills = [...(this.stills ?? []), name]
+  }
+
+  /** Viewport point at the start (or end) of `text` inside the element `locator` (e.g. a Monaco line). */
+  async textPoint(locator, text, where = 'start') {
+    const pt = await locator.evaluate((el, { text, where }) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      let full = ''
+      const nodes = []
+      while (walker.nextNode()) { nodes.push([walker.currentNode, full.length]); full += walker.currentNode.textContent }
+      let i = full.replace(/\u00a0/g, ' ').indexOf(text)
+      if (i < 0) return null
+      if (where === 'end') i += text.length
+      const range = document.createRange()
+      for (const [node, off] of nodes) {
+        if (i <= off + node.textContent.length) { range.setStart(node, i - off); range.setEnd(node, i - off); break }
+      }
+      const r = range.getBoundingClientRect()
+      return { x: r.x, y: r.y + r.height / 2 }
+    }, { text, where })
+    if (!pt) throw new Error(`text not found: ${text}`)
+    return pt
   }
 
   /** Drag the terminal panel's top edge to y (viewport px). Do this before recording starts. */
@@ -114,15 +167,26 @@ export class Director {
     await this.page.evaluate(svg => {
       const c = document.createElement('div'); c.id = 'demo-cursor'; c.innerHTML = svg
       const r = document.createElement('div'); r.id = 'demo-ripple'
-      document.body.append(c, r)
+      const k = document.createElement('div'); k.id = 'demo-key'
+      document.body.append(c, r, k)
     }, CURSOR_SVG)
   }
 
   // ---------- capture ----------
 
   async frame() {
-    const { cursor, ripple, camera } = this
-    await this.page.evaluate(({ cursor, ripple }) => {
+    const { cursor, ripple, camera, keycap } = this
+    await this.page.evaluate(({ cursor, ripple, camera, keycap }) => {
+      // Keycap: bottom-centre of the camera, scaled so it's the same size in every shot.
+      const k = document.getElementById('demo-key')
+      if (keycap) {
+        k.textContent = keycap
+        k.style.display = 'block'
+        const s = camera.w / 960
+        Object.assign(k.style, { transform: `scale(${s})`,
+          left: camera.x + camera.w / 2 - (k.offsetWidth * s) / 2 + 'px',
+          top: camera.y + camera.h - (k.offsetHeight + 24) * s + 'px' })
+      } else k.style.display = 'none'
       const c = document.getElementById('demo-cursor')
       c.style.display = cursor.visible ? '' : 'none'
       c.style.transform = `translate(${cursor.x - 2}px, ${cursor.y - 2}px) scale(${cursor.scale})`
@@ -131,7 +195,7 @@ export class Director {
       const size = 10 + 50 * ripple.t
       Object.assign(r.style, { width: size + 'px', height: size + 'px', opacity: String(1 - ripple.t),
         left: ripple.x - size / 2 + 'px', top: ripple.y - size / 2 + 'px' })
-    }, { cursor, ripple })
+    }, { cursor, ripple, camera, keycap })
     await this.page.screenshot({
       path: `${this.framesDir}/${String(this.n++).padStart(5, '0')}.png`,
       clip: { x: camera.x, y: camera.y, width: camera.w, height: camera.h },
@@ -193,21 +257,82 @@ export class Director {
     await this.moveTo({ x: this.cursor.x + dx, y: this.cursor.y + dy }, secs)
   }
 
-  /** Click where the cursor is: press animation, ripple, and a real click. */
-  async click() {
+  /** Click where the cursor is: press animation, ripple, and a real click. { double: true } double-clicks. */
+  async click({ double = false } = {}) {
     const { x, y } = this.cursor
     await this.tween(0.12, t => { this.cursor.scale = lerp(1, 0.82, t) })
     const N = Math.round(0.55 * FPS)
     for (let i = 1; i <= N; i++) {
       this.ripple = { x, y, t: i / N }
-      if (i === 3) { await this.page.mouse.down(); await this.page.mouse.up() }
+      if (i === 3) {
+        if (double) await this.page.mouse.dblclick(x, y)
+        else { await this.page.mouse.down(); await this.page.mouse.up() }
+      }
       if (i <= 4) this.cursor.scale = lerp(0.82, 1, i / 4)
       await this.frame()
     }
     this.ripple = null
   }
 
+  /** Right-click where the cursor is (ripple, no press animation), e.g. to open a context menu. */
+  async rightClick() {
+    const { x, y } = this.cursor
+    const N = Math.round(0.45 * FPS)
+    for (let i = 1; i <= N; i++) {
+      this.ripple = { x, y, t: i / N }
+      if (i === 3) await this.page.mouse.click(x, y, { button: 'right' })
+      await this.frame()
+    }
+    this.ripple = null
+  }
+
+  /** Press at `from`, glide to `to` holding the button (e.g. to select text), release. */
+  async drag(from, to, secs = 0.9) {
+    await this.moveTo(from, 0.7, { x: 0, y: 0 })
+    await this.hold(0.2)
+    await this.page.mouse.down()
+    const N = Math.max(1, Math.round(secs * FPS))
+    for (let i = 1; i <= N; i++) {
+      const t = easeInOut(i / N)
+      this.cursor.x = lerp(from.x, to.x, t); this.cursor.y = lerp(from.y, to.y, t)
+      await this.page.mouse.move(this.cursor.x, this.cursor.y) // real drag, so the app selects
+      await this.frame()
+    }
+    await this.page.mouse.up()
+  }
+
   // ---------- keyboard ----------
+
+  /**
+   * The standard opening for terminal demos: make the terminal taller, show the full app for a
+   * second, zoom into the terminal and click it to focus. Follow with typeCommand().
+   */
+  async startInTerminal() {
+    await this.resizePanel(TERMINAL_PANEL_TOP)
+    await this.hold(1.0)
+    await this.zoomTo(TERMINAL_CAMERA)
+    await this.hold(0.3)
+    await this.moveTo({ x: 470, y: 600 }, 1.0)
+    await this.click()
+    await this.moveBy(60, 50, 0.4) // keep the cursor off the text being typed
+    await this.hold(0.3)
+  }
+
+  /** Type a command line at a readable pace and press Enter. */
+  async typeCommand(line, cps = line.length > 20 ? 12 : 9) {
+    await this.type(line, cps)
+    await this.hold(0.4)
+    await this.press('Enter')
+  }
+
+  /** Press a shortcut and show it on screen as a keycap, e.g. key('Control+S', 'Ctrl + S'). */
+  async key(combo, label = combo) {
+    this.keycap = label
+    await this.hold(0.35)
+    await this.page.keyboard.press(combo)
+    await this.hold(0.9)
+    this.keycap = null
+  }
 
   /** Type text into whatever has focus, at a readable pace (characters per second). */
   async type(text, cps = 9) {

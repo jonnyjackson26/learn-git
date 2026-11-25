@@ -12,6 +12,9 @@ secret-ingredient.txt
 
 Save it, then check Source Control: `secret-ingredient.txt` is gone from the list. Git is now deliberately ignoring it.
 
+{{demo gitignore-create | Right-click the Explorer → New File, name it `.gitignore`, add the line and save}}
+
+
 Finally, commit the `.gitignore` file itself, so this rule sticks around for good:
 
 ```

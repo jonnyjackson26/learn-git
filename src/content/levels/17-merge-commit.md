@@ -15,6 +15,10 @@ git merge desserts
 
 Git combines the two sets of changes and records the result in a new **merge commit**. A merge commit has *two* parents, one from each branch. In the Graph you'll see the two lines join back together.
 
+{{image merge-graph-before | Before: the branches have split}}
+{{image merge-graph-after | After: a merge commit joins them}}
+
+
 Open `menu.txt` and `hours.txt`: `main` now has both the tiramisu and the later weekend hours.
 
 > On your own computer, `git merge` opens a text editor so you can edit the merge commit's message. Here it uses the default message: `Merge branch 'desserts' into main`.

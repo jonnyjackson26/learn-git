@@ -17,4 +17,8 @@ git switch main
 
 Look at the Explorer: **`specials.txt` is gone!** It hasn't been deleted. That commit only exists on `fall-specials`, and when you switch branches git changes your files to match the branch you're on.
 
+{{image specials-on-branch | On `fall-specials`}}
+{{image specials-on-main | On `main`: `specials.txt` is gone}}
+
+
 Switch to `fall-specials` again and it comes back. Switch to `main` once more to finish the level.

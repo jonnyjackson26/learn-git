@@ -12,7 +12,8 @@ import { lfs } from './fs'
 import { Theme, applyCssTheme, themes } from './themes'
 import TerminalPanel from './TerminalPanel'
 import { GraphRow, loadGraph } from './graph'
-import { Markdown } from './PageView'
+import { Markdown, START_TOUR_EVENT } from './PageView'
+import Tour from './Tour'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
 import { levels, setupLevel, units } from './content/levels'
@@ -81,6 +82,28 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null)
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
+
+  // ---------- IDE tour ----------
+  const [touring, setTouring] = useState(false)
+  const tourRestore = useRef<(() => void) | null>(null)
+  /** Open every sidebar section so the tour can show it, and remember how to put the layout back. */
+  const startTour = () => {
+    if (touring) return
+    setHelpOpen(false); setMenu(null); setQuick(null)
+    const prev = { sidebar, root: expanded.has(ROOT), scmOpen, graphOpen }
+    tourRestore.current = () => {
+      setSidebar(prev.sidebar); setScmOpen(prev.scmOpen); setGraphOpen(prev.graphOpen)
+      if (!prev.root) setExpanded(s => { const n = new Set(s); n.delete(ROOT); return n })
+    }
+    setSidebar(true); setScmOpen(true); setGraphOpen(true); setExpanded(s => new Set(s).add(ROOT))
+    setTouring(true)
+  }
+  const endTour = () => { setTouring(false); tourRestore.current?.(); tourRestore.current = null }
+  useEffect(() => {
+    const h = () => startTour()
+    window.addEventListener(START_TOUR_EVENT, h)
+    return () => window.removeEventListener(START_TOUR_EVENT, h)
+  }) // re-bind every render so startTour sees fresh state
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t)
@@ -327,6 +350,7 @@ export default function App() {
   const commands = (): { label: string; detail?: string; run: () => void }[] => [
     { label: 'Preferences: Color Theme', run: pickTheme },
     { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
+    { label: 'Help: Take IDE Tour', run: startTour },
     { label: 'Level: Select Level...', run: () => setQuick({
       placeholder: 'Go to level',
       items: levels.map((l, i) => ({ label: i + '. ' + l.title, detail: `Unit ${l.unit + 1}: ${units[l.unit].title}` + (completed.has(l.id) ? ' ✓' : ''), run: () => goToLevel(i) })),
@@ -415,6 +439,8 @@ export default function App() {
       { label: 'Toggle Sidebar', shortcut: 'Ctrl+B', run: () => setSidebar(s => !s) },
       { sep: true },
       { label: 'Color Theme...', run: pickTheme },
+      { sep: true },
+      { label: 'Take IDE Tour', run: startTour },
     ],
     Terminal: [
       { label: 'Clear Terminal', run: () => setClearSig(n => n + 1) },
@@ -571,7 +597,10 @@ export default function App() {
 
       {helpOpen && (
         <Modal title="About Learn Git" onClose={() => setHelpOpen(false)}
-          footer={<button className="btn" onClick={() => setHelpOpen(false)}>Got it</button>}>
+          footer={<>
+            <button className="btn secondary" onClick={startTour}>Take the IDE tour</button>
+            <button className="btn" onClick={() => setHelpOpen(false)}>Got it</button>
+          </>}>
           <Markdown body={helpText} />
         </Modal>
       )}
@@ -587,6 +616,7 @@ export default function App() {
       {resetting && <div className="modal-backdrop"><div className="modal"><div className="modal-body"><p className="confirm-text">Resetting…</p></div></div></div>}
       {quick && <QuickInput q={quick} close={cancelled => { if (cancelled) quick.onCancel?.(); setQuick(null) }} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} close={() => setMenu(null)} />}
+      {touring && <Tour onClose={endTour} />}
       <input ref={fileInput} type="file" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />
     </div>
   )

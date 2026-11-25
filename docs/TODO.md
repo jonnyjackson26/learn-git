@@ -24,19 +24,6 @@ level 2 we say ".git direcotry" not .git folder
 
 it says "source control panel" skyler said thats clear but i dont really think so
 
-when we first got to level 2, there was no action required. so he instantly wanted to click next without reading level 2's text.
-
-
-Continue with a capital c is not allowed - but this is fine
-
-i say "click plus" button. but hats hidden till u hover it. so maybe add a screenshot. skyler also menitoned that theres two plus buttons (one for stage all), and would have clicked this one. 
-
-
-he prefers terminal over UI becauses hes used to VS code that doesnt usually have the soure control panel up like i have it here
-
-understands what a commit is from reading it
-have gifs/pictures tho to help understand things, like commits
-
 add a button t that copies and paste things in "git commit -m ''"
 
 add a new tab along with instructoins like "definitons" and it will say definits
@@ -46,8 +33,6 @@ it says "go to soure control panel and enter 'a message'" - he doesnt know what 
 
 skyler didnt know that "first commit" WAS Tthe message. he thinkgs message "git commit -m "
 
-
-doesnt know if you should put " " in the UI his first commit was " "first commot" "
 
 undo/redo a tt the top below reset. he accidently minizmed the graph tab and didnt know what it was so he wante to redo
 
@@ -145,8 +130,6 @@ maybe a floating help button at the bottom left (ai??)
 or type "tour" or "help" in terminal at any point
 
 idk if action is require,d but i can explain how the IDE is setup like source control panel is moved, etc
-
-keep dark mode
 
 
 

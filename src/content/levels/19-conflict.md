@@ -29,6 +29,9 @@ The managers agreed on **$16**. To resolve the conflict:
 2. Save, then mark the conflict resolved by staging the file: `git add menu.txt`
 3. Finish the merge: `git commit` (no `-m` needed, git already has a message ready)
 
+{{demo resolve-conflict | Delete the markers and the version you don't want, then save}}
+
+
 Run `git status` at any point to see where you are.
 
 > Want to back out? `git merge --abort` puts everything back to how it was before the merge.

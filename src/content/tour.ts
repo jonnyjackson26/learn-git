@@ -1,0 +1,54 @@
+/**
+ * Stops for the IDE tour (started from the Welcome level, the Help dialog, or View > Take IDE Tour).
+ * `target` is one or more CSS selectors; the highlight covers all matching elements together.
+ * A stop whose target isn't on screen when the tour starts is skipped (e.g. the Graph before `git init`).
+ */
+export interface TourStep {
+  target: string[]
+  title: string
+  /** plain text; `backticks` render as code */
+  body: string
+}
+
+export const tourSteps: TourStep[] = [
+  {
+    target: ['.pane-files'],
+    title: 'Explorer',
+    body: 'These are the files in your project. Click a file to open it in the editor. Right-click for New File, Rename and Delete.',
+  },
+  {
+    target: ['.pane-scm'],
+    title: 'Source Control',
+    body: 'Shows what git sees: which files changed, which are staged, and a box to write a commit. Most lessons use the terminal, but this view shows you the result.',
+  },
+  {
+    target: ['.pane-graph'],
+    title: 'Graph',
+    body: 'A picture of your commit history. Each dot is a commit, and the lines show where branches split and merge.',
+  },
+  {
+    target: ['.tabs', '.crumbs', '.editor-area'],
+    title: 'Editor & tabs',
+    body: 'Files you open show up here as tabs. The Instructions tab is always first and holds the current lesson and its goals. Save edits with Ctrl+S.',
+  },
+  {
+    target: ['.panel'],
+    title: 'Terminal',
+    body: 'This is where you type git commands. Press Enter to run one. Type `help` to see what’s available, and `continue` to go to the next level.',
+  },
+  {
+    target: ['.level-btn'],
+    title: 'Level picker',
+    body: 'Shows your current unit and level. Click it to jump to any level, even ones you haven’t reached yet.',
+  },
+  {
+    target: ['.menubar-right .tb-btn'],
+    title: 'Reset & Help',
+    body: 'Help explains how this site works. Reset erases all your files and progress, so use it carefully.',
+  },
+  {
+    target: ['.statusbar'],
+    title: 'Status bar',
+    body: 'The left side shows your current branch. On the right, click the theme name to change colors.',
+  },
+]

@@ -211,3 +211,24 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 
 .page-scroll .page:not(:last-child) { padding-bottom: 0; }
 .goals h2 { margin-top: 8px; }
+
+/* IDE tour */
+.tour { position: fixed; inset: 0; z-index: 400; }
+.tour-catch { position: absolute; inset: 0; cursor: pointer; }
+.tour-dim { position: absolute; inset: 0; background: rgba(0,0,0,.72); pointer-events: none; }
+.tour-spot { position: absolute; border-radius: 6px; pointer-events: none; box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(0,0,0,.72); transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease; }
+.tour-card { position: absolute; width: 320px; max-width: calc(100vw - 16px); background: var(--menu); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 32px rgba(0,0,0,.5); padding: 12px 14px 10px; }
+.tour-card.anim { transition: top .25s ease, left .25s ease; }
+.tour-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+.tour-count { color: var(--fgMuted); font-size: 12px; white-space: nowrap; }
+.tour-body { margin: 8px 0 12px; line-height: 1.5; user-select: text; }
+.tour-body code { background: var(--input); padding: 1px 5px; border-radius: 3px; font-family: Consolas, "Courier New", monospace; }
+.tour-foot { display: flex; align-items: center; gap: 8px; }
+.tour-skip { color: var(--fgMuted); font-size: 12px; }
+.tour-skip:hover { color: var(--fg); text-decoration: underline; }
+.tour-arrow { position: absolute; width: 12px; height: 12px; background: var(--menu); border: 1px solid var(--border); transform: rotate(45deg); }
+.tour-card.side-right .tour-arrow { left: -7px; margin-top: -6px; border-top: none; border-right: none; }
+.tour-card.side-left .tour-arrow { right: -7px; margin-top: -6px; border-bottom: none; border-left: none; }
+.tour-card.side-bottom .tour-arrow { top: -7px; margin-left: -6px; border-bottom: none; border-right: none; }
+.tour-card.side-top .tour-arrow { bottom: -7px; margin-left: -6px; border-top: none; border-left: none; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card.anim { transition: none; } }

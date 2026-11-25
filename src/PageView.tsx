@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { marked } from 'marked'
 
+export const START_TOUR_EVENT = 'learn-git:start-tour'
+
 /** Renders markdown. Content is authored in-repo, so it is trusted. */
 export function Markdown({ body }: { body: string }) {
   const html = useMemo(() => marked.parse(body, { async: false }) as string, [body])
@@ -19,5 +21,13 @@ export function Markdown({ body }: { body: string }) {
     return () => el.removeEventListener('toggle', onToggle, true)
   }, [])
 
-  return <article ref={ref} className="page" dangerouslySetInnerHTML={{ __html: html }} />
+  // A markdown link to "#tour" starts the IDE tour (App listens for this event).
+  const onClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('a[href="#tour"]')) {
+      e.preventDefault()
+      window.dispatchEvent(new Event(START_TOUR_EVENT))
+    }
+  }
+
+  return <article ref={ref} className="page" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
 }

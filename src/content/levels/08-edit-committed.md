@@ -14,6 +14,9 @@ Sunday: 12 PM - 6 PM
 
 Save the file (**Ctrl+S**).
 
+{{demo edit-save | Edit the line, then save with Ctrl+S}}
+
+
 Look at Source Control: `hours.txt` now shows an **M**, for *modified* — not a **U**. Git already knows this file; you committed it back in the last level. A **U** means "I've never seen this file before." An **M** means "I've seen this file before, and it's changed since."
 
 Stage and commit the update:
