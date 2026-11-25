@@ -15,3 +15,6 @@ git commit -m "first commit"
 `-m` stands for “message.”
 
 You can also commit from the **Source Control** panel by entering a message and clicking **Commit**.
+
+{{demo commit-terminal | Run `git commit -m "first commit"` in the terminal}}
+{{demo commit-button | Or type a message and click Commit}}

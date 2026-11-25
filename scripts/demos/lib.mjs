@@ -14,6 +14,9 @@ export const TERMINAL_PANEL_TOP = 448
 export const TERMINAL_CAMERA = { x: 310, y: 448, w: 444 }
 /** Camera framing the Source Control panel. */
 export const SCM_CAMERA = { x: 10, y: 230, w: 448 }
+/** Camera framing the bottom of Source Control plus the top of the Graph panel (new commits).
+ *  Kept inside the sidebar column so the terminal panel never shows. */
+export const GRAPH_CAMERA = { x: 10, y: 382, w: 298 }
 
 const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const lerp = (a, b, t) => a + (b - a) * t
