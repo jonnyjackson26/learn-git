@@ -13,18 +13,6 @@ Or use generate-license-file. Either one reads node_modules and writes a text fi
 
 
 
-
-level 2 we say ".git direcotry" not .git folder
-
-it says "source control panel" skyler said thats clear but i dont really think so
-
-add a button t that copies and paste things in "git commit -m ''"
-
-add a new tab along with instructoins like "definitons" and it will say definits
-
-it says "go to soure control panel and enter 'a message'" - he doesnt know what message
-
-
 skyler didnt know that "first commit" WAS Tthe message. he thinkgs message "git commit -m "
 
 
