@@ -1,6 +1,6 @@
 # Annotated tags
 
-The tag you just made is a **lightweight** tag: just a name. An **annotated** tag also stores who made it, when, and a message. That makes it better for real releases.
+The tag you just made is a **[lightweight](term:lightweight-annotated)** tag: just a name. An **annotated** tag also stores who made it, when, and a message. That makes it better for real releases.
 
 First, someone left a typo tag behind, `v1.0-tset`. Delete it:
 

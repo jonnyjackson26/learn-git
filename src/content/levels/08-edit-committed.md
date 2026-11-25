@@ -1,6 +1,6 @@
 # Editing a committed file
 
-The restaurant is changing its Sunday hours. Open `hours.txt` and change:
+The restaurant is changing its Sunday hours. Open `hours.txt` in the [editor](term:editor) and change:
 
 ```
 Sunday: 12 PM - 8 PM
@@ -12,7 +12,7 @@ to:
 Sunday: 12 PM - 6 PM
 ```
 
-Save the file (**Ctrl+S**).
+[Save the file](term:save) (**Ctrl+S**). Until you save, the file's [tab](term:tab) shows a dot (●).
 
 {{demo edit-save | Edit the line, then save with Ctrl+S}}
 

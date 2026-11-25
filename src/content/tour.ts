@@ -32,6 +32,11 @@ export const tourSteps: TourStep[] = [
     body: 'Files you open show up here as tabs. The Instructions tab is always first and holds the current lesson and its goals. Save edits with Ctrl+S.',
   },
   {
+    target: ['.defs-tab'],
+    title: 'Definitions',
+    body: 'Every git and IDE word used in the lessons, explained. In a lesson, click an underlined word with a book icon to jump straight to its definition here.',
+  },
+  {
     target: ['.panel'],
     title: 'Terminal',
     body: 'This is where you type git commands. Press Enter to run one. Type `help` to see what’s available, and `continue` to go to the next level.',

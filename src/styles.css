@@ -239,3 +239,24 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .tour-card.side-bottom .tour-arrow { top: -7px; margin-left: -6px; border-bottom: none; border-right: none; }
 .tour-card.side-top .tour-arrow { bottom: -7px; margin-left: -6px; border-top: none; border-left: none; }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card.anim { transition: none; } }
+
+/* pinned pages (Instructions, Definitions) stay mounted under the editor so they keep their scroll */
+.page-host { position: absolute; inset: 0; }
+.page-host.hidden { visibility: hidden; pointer-events: none; }
+
+/* defined terms in lessons */
+.page a.term { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; cursor: pointer; }
+.page a.term:hover { color: var(--accent); }
+.term-icon { display: inline-block; margin-left: 3px; vertical-align: -1px; color: var(--accent); }
+
+/* Definitions tab */
+.defs h1 { margin-top: 20px; }
+.defs-back { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--border); }
+.defs-back > div { max-width: 720px; margin: 0 auto; padding: 8px 32px; }
+.defs-back .btn { padding: 4px 12px; font-size: 12px; }
+.def { padding: 10px 12px; margin: 0 -12px; border-radius: 4px; scroll-margin-top: 48px; }
+.def h3 { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+.def p { margin: 0; }
+.def-show { margin-top: 6px; padding: 2px 10px; font-size: 12px; }
+.def.flash { animation: def-flash 1.6s ease-out; }
+@keyframes def-flash { from { background: color-mix(in srgb, var(--accent) 30%, transparent); } to { background: transparent; } }

@@ -6,9 +6,9 @@ A **branch** lets you do that. It's a separate line of work. You can make commit
 
 Under the hood, a branch is just a **label that points at a commit**. Your repository already has one: `main`. Every time you commit, the `main` label moves forward to the new commit.
 
-There's one more label to know: **HEAD**. HEAD means "where you are right now". Usually it points at a branch, and that branch is the one your next commit will go on.
+There's one more label to know: **[HEAD](term:head)**. HEAD means "where you are right now". Usually it points at a branch, and that branch is the one your next commit will go on.
 
-List your branches:
+List your branches with [`git branch`](term:git-branch):
 
 ```
 git branch

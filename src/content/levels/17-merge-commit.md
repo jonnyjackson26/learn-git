@@ -1,6 +1,6 @@
 # When branches diverge
 
-This time both branches have moved on since they split:
+This time both branches have moved on since they split. They have [diverged](term:diverge):
 
 - On `desserts`, someone added tiramisu to `menu.txt`.
 - On `main`, the restaurant now stays open until 11 PM on weekends (`hours.txt`).
@@ -13,7 +13,7 @@ Merge anyway:
 git merge desserts
 ```
 
-Git combines the two sets of changes and records the result in a new **merge commit**. A merge commit has *two* parents, one from each branch. In the Graph you'll see the two lines join back together.
+Git combines the two sets of changes and records the result in a new **[merge commit](term:merge-commit)**. A merge commit has *two* [parents](term:parent), one from each branch. In the Graph you'll see the two lines join back together.
 
 {{image merge-graph-before | Before: the branches have split}}
 {{image merge-graph-after | After: a merge commit joins them}}

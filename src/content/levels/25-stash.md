@@ -2,7 +2,7 @@
 
 You're halfway through adding a Buffalo Chicken pizza to `menu.txt` (look, there's no price yet) when the owner runs in: **the address is wrong!** It should be 125 Main Street, not 123.
 
-Your menu edit isn't ready to commit. **Stash** it, which saves your uncommitted changes and gives you a clean working directory:
+Your menu edit isn't ready to commit. **[Stash](term:git-stash)** it, which saves your uncommitted changes and gives you a clean working directory:
 
 ```
 git stash

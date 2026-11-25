@@ -8,7 +8,7 @@ The `summer-menu` branch has three commits:
 
 The summer menu isn't ready, but the holidays are coming up and the closure notice needs to go out **now**. Merging would bring in all three commits. You only want the middle one.
 
-`git cherry-pick` copies a single commit onto the branch you're on. Find its hash:
+[`git cherry-pick`](term:git-cherry-pick) copies a single commit onto the branch you're on. Find its hash:
 
 ```
 git log --oneline summer-menu

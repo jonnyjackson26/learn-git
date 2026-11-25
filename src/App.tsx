@@ -12,8 +12,11 @@ import { lfs } from './fs'
 import { Theme, applyCssTheme, themes } from './themes'
 import TerminalPanel from './TerminalPanel'
 import { GraphRow, loadGraph } from './graph'
-import { Markdown, START_TOUR_EVENT } from './PageView'
+import { DEFINE_EVENT, Markdown, START_TOUR_EVENT } from './PageView'
 import Tour from './Tour'
+import { TourStep } from './content/tour'
+import Definitions from './Definitions'
+import { Term } from './content/definitions'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
 import { levels, setupLevel, units } from './content/levels'
@@ -37,6 +40,11 @@ export default function App() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set([ROOT]))
   const [tabs, setTabs] = useState<string[]>([])
   const [active, setActive] = useState<string | null>(null)
+  /** which pinned page shows when no file tab is active */
+  const [page, setPage] = useState<'instructions' | 'definitions'>('instructions')
+  const [defFocus, setDefFocus] = useState<{ id: string; n: number } | null>(null)
+  /** Definitions was opened from a term link in the lesson, so it offers a way back */
+  const [fromLesson, setFromLesson] = useState(false)
   const [dirty, setDirty] = useState<Set<string>>(new Set())
   const [theme, setThemeState] = useState<Theme>(loadTheme)
   const [sidebar, setSidebar] = useState(true)
@@ -84,10 +92,11 @@ export default function App() {
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
 
   // ---------- IDE tour ----------
-  const [touring, setTouring] = useState(false)
+  const [touring, setTouring] = useState<{ steps?: TourStep[] } | null>(null)
   const tourRestore = useRef<(() => void) | null>(null)
-  /** Open every sidebar section so the tour can show it, and remember how to put the layout back. */
-  const startTour = () => {
+  /** Open every sidebar section so the tour can show it, and remember how to put the layout back.
+   *  With `steps`, spotlight just those stops (the Definitions tab's "Show me"). */
+  const startTour = (steps?: TourStep[]) => {
     if (touring) return
     setHelpOpen(false); setMenu(null); setQuick(null)
     const prev = { sidebar, root: expanded.has(ROOT), scmOpen, graphOpen }
@@ -96,14 +105,27 @@ export default function App() {
       if (!prev.root) setExpanded(s => { const n = new Set(s); n.delete(ROOT); return n })
     }
     setSidebar(true); setScmOpen(true); setGraphOpen(true); setExpanded(s => new Set(s).add(ROOT))
-    setTouring(true)
+    setTouring({ steps })
   }
-  const endTour = () => { setTouring(false); tourRestore.current?.(); tourRestore.current = null }
+  const endTour = () => { setTouring(null); tourRestore.current?.(); tourRestore.current = null }
   useEffect(() => {
     const h = () => startTour()
     window.addEventListener(START_TOUR_EVENT, h)
     return () => window.removeEventListener(START_TOUR_EVENT, h)
   }) // re-bind every render so startTour sees fresh state
+
+  // ---------- definitions ----------
+  const showPage = (p: 'instructions' | 'definitions') => { setActive(null); setPage(p); if (p === 'instructions') setFromLesson(false) }
+  useEffect(() => {
+    const h = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      showPage('definitions'); setFromLesson(true)
+      setDefFocus(f => ({ id, n: (f?.n ?? 0) + 1 }))
+    }
+    window.addEventListener(DEFINE_EVENT, h)
+    return () => window.removeEventListener(DEFINE_EVENT, h)
+  }, [])
+  const showMe = (t: Term) => startTour([{ target: t.spotlight!, title: t.term, body: t.def.replace(/\*\*/g, '') }])
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t)
@@ -233,7 +255,7 @@ export default function App() {
     latchRef.current = []; store('lg.latch', '[]')
     setLevelIdx(i); setGoalState(lvl.goals.map(() => false)); setLevelDone(false)
     store('lg.level', String(i)); store('lg.start', JSON.stringify(startRef.current))
-    setActive(null)
+    setActive(null); setPage('instructions'); setFromLesson(false)
     if (clearTerm) setClearSig(n => n + 1)
     await refresh()
   }, []) // eslint-disable-line
@@ -350,7 +372,7 @@ export default function App() {
   const commands = (): { label: string; detail?: string; run: () => void }[] => [
     { label: 'Preferences: Color Theme', run: pickTheme },
     { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
-    { label: 'Help: Take IDE Tour', run: startTour },
+    { label: 'Help: Take IDE Tour', run: () => startTour() },
     { label: 'Level: Select Level...', run: () => setQuick({
       placeholder: 'Go to level',
       items: levels.map((l, i) => ({ label: i + '. ' + l.title, detail: `Unit ${l.unit + 1}: ${units[l.unit].title}` + (completed.has(l.id) ? ' ✓' : ''), run: () => goToLevel(i) })),
@@ -440,7 +462,7 @@ export default function App() {
       { sep: true },
       { label: 'Color Theme...', run: pickTheme },
       { sep: true },
-      { label: 'Take IDE Tour', run: startTour },
+      { label: 'Take IDE Tour', run: () => startTour() },
     ],
     Terminal: [
       { label: 'Clear Terminal', run: () => setClearSig(n => n + 1) },
@@ -525,9 +547,12 @@ export default function App() {
 
         <div className="editor-col">
           <div className="tabs">
-            <div className={'tab pinned' + (active === null ? ' active' : '')} onClick={() => setActive(null)} title="Level instructions">
+            <div className={'tab pinned' + (active === null && page === 'instructions' ? ' active' : '')} onClick={() => showPage('instructions')} title="Level instructions">
               <span>Instructions</span>
               {levelDone && <span className="tab-done">✓</span>}
+            </div>
+            <div className={'tab pinned defs-tab' + (active === null && page === 'definitions' ? ' active' : '')} onClick={() => showPage('definitions')} title="Definitions of git and IDE terms">
+              <span>Definitions</span>
             </div>
             {tabs.map(p => (
               <div key={p} className={'tab' + (p === active ? ' active' : '')} onClick={() => setActive(p)}
@@ -543,7 +568,15 @@ export default function App() {
           <div className="crumbs">{active ? rel(active).split('/').join(' › ') : ''}</div>
 
           <div className="editor-area">
-            {active ? (
+            {/* both pinned pages stay mounted (just hidden) so each keeps its scroll position */}
+            <div className={'page-host' + (!active && page === 'instructions' ? '' : ' hidden')}>
+              <Instructions level={levels[levelIdx]} index={levelIdx} total={levels.length}
+                goalState={goalState} done={levelDone} onContinue={() => { continueLevel().then(r => { if (r.advanced) setClearSig(n => n + 1) }) }} />
+            </div>
+            <div className={'page-host' + (!active && page === 'definitions' ? '' : ' hidden')}>
+              <Definitions focus={defFocus} onShowMe={showMe} onBack={fromLesson ? () => showPage('instructions') : undefined} />
+            </div>
+            {active && (
               <Editor
                 path={active}
                 language={langOf(active)}
@@ -565,9 +598,6 @@ export default function App() {
                 }}
                 options={{ fontSize: 14, fontFamily: 'Consolas, "Courier New", monospace', minimap: { enabled: true }, automaticLayout: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on', scrollBeyondLastLine: false, renderWhitespace: 'selection', bracketPairColorization: { enabled: true } }}
               />
-            ) : (
-              <Instructions level={levels[levelIdx]} index={levelIdx} total={levels.length}
-                goalState={goalState} done={levelDone} onContinue={() => { continueLevel().then(r => { if (r.advanced) setClearSig(n => n + 1) }) }} />
             )}
           </div>
 
@@ -601,7 +631,7 @@ export default function App() {
       {helpOpen && (
         <Modal title="About Learn Git" onClose={() => setHelpOpen(false)}
           footer={<>
-            <button className="btn secondary" onClick={startTour}>Take the IDE tour</button>
+            <button className="btn secondary" onClick={() => startTour()}>Take the IDE tour</button>
             <button className="btn" onClick={() => setHelpOpen(false)}>Got it</button>
           </>}>
           <Markdown body={helpText} />
@@ -619,7 +649,8 @@ export default function App() {
       {resetting && <div className="modal-backdrop"><div className="modal"><div className="modal-body"><p className="confirm-text">Resetting…</p></div></div></div>}
       {quick && <QuickInput q={quick} close={cancelled => { if (cancelled) quick.onCancel?.(); setQuick(null) }} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} close={() => setMenu(null)} />}
-      {touring && <Tour onClose={endTour} />}
+      {touring && <Tour onClose={endTour} steps={touring.steps}
+        onEmpty={touring.steps ? () => say(`${touring.steps![0].title} isn't on screen yet. It appears once you create a repository.`) : undefined} />}
       <input ref={fileInput} type="file" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />
     </div>
   )

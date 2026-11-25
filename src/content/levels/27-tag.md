@@ -1,10 +1,10 @@
 # Tag a release
 
-The menu, hours and location are all in good shape. Time to call this **version 1.0**.
+The menu, hours and location are all in good shape. Time to call this **[version](term:release) 1.0**.
 
-A **tag** is a name that points at one commit, like `v1.0`. Unlike a branch, a tag never moves. It's a permanent bookmark for a moment in history, usually a release.
+A **[tag](term:tag)** is a name that points at one commit, like `v1.0`. Unlike a branch, a tag never moves. It's a permanent bookmark for a moment in history, usually a release.
 
-Tag the commit you're on:
+Tag the commit you're on with [`git tag`](term:git-tag):
 
 ```
 git tag v1.0

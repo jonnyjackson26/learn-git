@@ -18,4 +18,4 @@ Run `git log --oneline`: there's still only one lunch commit, now with the right
 
 Without `-m`, `git commit --amend` keeps the old message and just adds whatever you've staged.
 
-> **Only amend commits you haven't shared yet.** Amending creates a brand-new commit with a different hash. If someone else already has the old one, your histories won't match anymore.
+> **Only amend commits you haven't shared yet.** Amending [rewrites history](term:rewriting-history): it creates a brand-new commit with a different hash. If someone else already has the old one, your histories won't match anymore.

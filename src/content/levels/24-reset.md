@@ -2,7 +2,7 @@
 
 You made two throwaway commits while testing: `test commit 1` and `test commit 2`. Nobody else has seen them, so you can just erase them.
 
-`git reset` moves your branch back to an earlier commit. Its mode says what happens to the changes from the commits you undo:
+[`git reset`](term:git-reset) moves your branch back to an earlier commit. Its mode says what happens to the changes from the commits you undo:
 
 | Mode | Commits | Staging area | Your files |
 |------|---------|--------------|------------|

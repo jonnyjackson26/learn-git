@@ -56,7 +56,15 @@ function place(rect: Rect, cw: number, ch: number): Placement {
 /** `code` spans in step text */
 const fmt = (s: string) => s.split('`').map((p, k) => (k % 2 ? <code key={k}>{p}</code> : p))
 
-export default function Tour({ onClose }: { onClose: () => void }) {
+interface Props {
+  onClose: () => void
+  /** stops to show instead of the full IDE tour (one stop = a single "Show me" spotlight) */
+  steps?: TourStep[]
+  /** called instead of just closing when none of the stops are on screen */
+  onEmpty?: () => void
+}
+
+export default function Tour({ onClose, steps: only, onEmpty }: Props) {
   const [steps, setSteps] = useState<TourStep[] | null>(null)
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<Rect | null>(null)
@@ -69,8 +77,8 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let id = requestAnimationFrame(() => {
       id = requestAnimationFrame(() => {
-        const found = tourSteps.filter(s => measure(s))
-        if (found.length) setSteps(found); else onClose()
+        const found = (only ?? tourSteps).filter(s => measure(s))
+        if (found.length) setSteps(found); else { onEmpty?.(); onClose() }
       })
     })
     ;(document.activeElement as HTMLElement | null)?.blur?.()
@@ -79,6 +87,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
 
   const step = steps?.[i]
   const last = !!steps && i >= steps.length - 1
+  const single = !!steps && steps.length === 1
 
   const update = useCallback(() => { if (step) setRect(measure(step)) }, [step])
   useLayoutEffect(update, [update])
@@ -142,7 +151,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     : pos.side === 'left' || pos.side === 'right' ? { top: pos.arrow } : { left: pos.arrow }
 
   return (
-    <div className="tour" role="dialog" aria-modal="true" aria-label="IDE tour">
+    <div className="tour" role="dialog" aria-modal="true" aria-label={single ? steps![0].title : 'IDE tour'}>
       <div className="tour-catch" onMouseDown={e => e.preventDefault()} onClick={() => steps && next()} />
       {rect ? <div className="tour-spot" style={rect} /> : <div className="tour-dim" />}
       {step && (
@@ -152,14 +161,14 @@ export default function Tour({ onClose }: { onClose: () => void }) {
           {pos && pos.side !== 'inside' && <span className="tour-arrow" style={arrowStyle} />}
           <div className="tour-head">
             <b>{step.title}</b>
-            <span className="tour-count">{i + 1} of {steps!.length}</span>
+            {!single && <span className="tour-count">{i + 1} of {steps!.length}</span>}
           </div>
           <p className="tour-body">{fmt(step.body)}</p>
           <div className="tour-foot">
             {!last && <button className="tour-skip" onClick={onClose}>Skip tour</button>}
             <span className="spacer" />
-            <button className="btn secondary" onClick={back} disabled={i === 0}>Back</button>
-            <button ref={nextRef} className="btn" onClick={next}>{last ? 'Finish' : 'Next'}</button>
+            {!single && <button className="btn secondary" onClick={back} disabled={i === 0}>Back</button>}
+            <button ref={nextRef} className="btn" onClick={next}>{single ? 'Got it' : last ? 'Finish' : 'Next'}</button>
           </div>
         </div>
       )}

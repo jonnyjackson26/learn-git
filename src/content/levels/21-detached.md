@@ -10,7 +10,7 @@ git checkout <hash>
 
 Look at the Explorer: `hours.txt` and `location.txt` are gone, because they didn't exist yet when this commit was made.
 
-Git warns you that you're in a **detached HEAD** state. Normally HEAD points at a branch. Now it points straight at a commit. You can look around and even make commits, but they won't belong to any branch, so they're easy to lose. The status bar shows this too.
+Git warns you that you're in a **[detached HEAD](term:detached-head)** state. Normally HEAD points at a branch. Now it points straight at a commit. You can look around and even make commits, but they won't belong to any branch, so they're easy to lose. The status bar shows this too.
 
 {{image detached-before | On `main`}}
 {{image detached-after | After checking out `add menu`: detached HEAD}}

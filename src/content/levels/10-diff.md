@@ -6,7 +6,7 @@
 git diff
 ```
 
-Lines starting with `-` were removed, lines starting with `+` were added. `git diff` compares your working directory to the staging area.
+The output is called a [diff](term:diff). Lines starting with `-` were removed, lines starting with `+` were added. [`git diff`](term:git-diff) compares your working directory to the staging area.
 
 Now stage the file:
 
