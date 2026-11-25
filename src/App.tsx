@@ -565,7 +565,7 @@ export default function App() {
               </div>
             ))}
           </div>
-          <div className="crumbs">{active ? rel(active).split('/').join(' › ') : ''}</div>
+          {active && <div className="crumbs">{rel(active).split('/').join(' › ')}</div>}
 
           <div className="editor-area">
             {/* both pinned pages stay mounted (just hidden) so each keeps its scroll position */}
