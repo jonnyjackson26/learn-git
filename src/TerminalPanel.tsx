@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { HELP, runGit, tokenize, currentBranch, isRepo } from './gitShell'
@@ -28,6 +28,14 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
   const hintRef = useRef(getHint); hintRef.current = getHint
   const cmdRef = useRef(onCommand); cmdRef.current = onCommand
   const resetRef = useRef<() => void>()
+  // Ctrl+C tip popup: null = hidden; otherwise whether text was selected when Ctrl+C was pressed
+  const [tip, setTip] = useState<null | { hadSelection: boolean }>(null)
+  const tipTimer = useRef<number>()
+  const showTip = (hadSelection: boolean) => {
+    setTip({ hadSelection })
+    window.clearTimeout(tipTimer.current)
+    tipTimer.current = window.setTimeout(() => setTip(null), 7000)
+  }
 
   useEffect(() => {
     const t = new Terminal({
@@ -39,7 +47,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
     t.open(host.current!)
     term.current = t; fit.current = f
 
-    let buf = '', cursor = 0, busy = false
+    let buf = '', cursor = 0
     const history: string[] = []
     let hIdx = 0
 
@@ -90,17 +98,53 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       if (hint) t.write(`\r\n\x1b[32m${hint}\x1b[0m\r\n`)
     }
 
-    const d = t.onData(async data => {
-      if (busy) return
+    // ---- clipboard, like a real terminal ----
+    // Ctrl+C always interrupts. Copy: select text (copies automatically, like Git Bash),
+    // Ctrl+Shift+C, Ctrl+Insert or Cmd+C. Paste: Ctrl+V, Ctrl+Shift+V, Shift+Insert or Cmd+V.
+    // Right-click copies the selection, or pastes when nothing is selected.
+    const copySelection = () => {
+      const sel = t.getSelection()
+      if (sel) navigator.clipboard?.writeText(sel).catch(() => { /* clipboard blocked */ })
+    }
+    t.attachCustomKeyEventHandler(e => {
+      if (e.type !== 'keydown') return true
+      const key = e.key.toLowerCase()
+      const isCopy = (e.ctrlKey && e.shiftKey && key === 'c') || (e.metaKey && key === 'c') || (e.ctrlKey && key === 'insert')
+      const isPaste = (e.ctrlKey && key === 'v') || (e.metaKey && key === 'v') || (e.shiftKey && key === 'insert')
+      if (isCopy) { e.preventDefault(); copySelection(); return false }
+      // Plain Ctrl+C still interrupts (below), but beginners usually mean "copy", so explain.
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && key === 'c') showTip(t.hasSelection())
+      // Don't let xterm send ^V; the browser's own paste event then delivers the text via onData.
+      if (isPaste) return false
+      return true
+    })
+    const selSub = t.onSelectionChange(() => { if (t.hasSelection()) copySelection() })
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault()
+      if (t.hasSelection()) { copySelection(); t.clearSelection() }
+      else navigator.clipboard?.readText().then(text => { if (text) t.paste(text) }).catch(() => { /* not allowed */ })
+    }
+    host.current!.addEventListener('contextmenu', onContextMenu)
+
+    // Input is handled one piece at a time, in order. A paste arrives as one chunk; it is split so
+    // each line break runs that line, like pasting several commands into a real shell. Keys typed
+    // while a command is running wait their turn instead of being dropped.
+    let queue = Promise.resolve()
+    const d = t.onData(data => {
+      const parts = data.length > 1 && !data.startsWith('\x1b')
+        ? data.replace(/\r\n|\n/g, '\r').replace(/\t/g, ' ').replace(/[\x00-\x0c\x0e-\x1f]/g, '').split(/(\r)/).filter(Boolean)
+        : [data]
+      queue = queue.then(async () => { for (const p of parts) await handleInput(p) })
+    })
+
+    const handleInput = async (data: string) => {
       if (data === '\r') {
         t.write('\r\n')
         const line = buf
         buf = ''; cursor = 0
         if (line.trim()) { history.push(line); hIdx = history.length }
-        busy = true
         await exec(line)
-        busy = false
-        prompt()
+        await prompt()
       } else if (data === '\x7f') {
         if (cursor > 0) { buf = buf.slice(0, cursor - 1) + buf.slice(cursor); cursor--; redraw() }
       } else if (data === '\x03') {
@@ -122,11 +166,12 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
         cursor += data.length
         if (cursor === buf.length) t.write(data); else redraw()
       }
-    })
+    }
 
     const ro = new ResizeObserver(() => { try { f.fit() } catch { /* hidden */ } })
-    ro.observe(host.current!)
-    return () => { d.dispose(); ro.disconnect(); t.dispose() }
+    const hostEl = host.current!
+    ro.observe(hostEl)
+    return () => { d.dispose(); selSub.dispose(); hostEl.removeEventListener('contextmenu', onContextMenu); ro.disconnect(); t.dispose() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -134,5 +179,22 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
   useEffect(() => { if (visible) { setTimeout(() => { try { fit.current?.fit() } catch { /* noop */ } term.current?.focus() }, 0) } }, [visible, height])
   useEffect(() => { if (clearSignal) resetRef.current?.() }, [clearSignal])
 
-  return <div ref={host} className="term-host" />
+  useEffect(() => () => window.clearTimeout(tipTimer.current), [])
+
+  return <>
+    <div ref={host} className="term-host" />
+    {tip && (
+      <div className="ctrlc-tip" role="status">
+        <button className="ctrlc-tip-close" title="Dismiss" onClick={() => { setTip(null); term.current?.focus() }}>×</button>
+        <strong>Heads up: Ctrl+C cancels in a terminal, it doesn't copy!</strong>
+        <p>
+          {tip.hadSelection
+            ? 'No worries, your selected text was already copied when you selected it.'
+            : 'It stops whatever you were typing, which is handy when you want to start over.'}
+        </p>
+        <p><b>Copy:</b> select text with your mouse. <b>Paste:</b> Ctrl+V or right-click.</p>
+      </div>
+    )}
+  </>
+
 }

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Markdown } from './PageView'
 import { Level, levels, units } from './content/levels'
 
@@ -17,8 +18,10 @@ export default function Instructions({ level, index, total, goalState, done, onC
   const pos = inUnit.findIndex(l => l.id === level.id)
   const unitEnd = !last && levels[index + 1]?.unit !== level.unit
   const next = units[level.unit + 1]
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => { scroller.current?.scrollTo(0, 0) }, [index])
   return (
-    <div className="page-scroll">
+    <div className="page-scroll" ref={scroller}>
       <div className="page unit-eyebrow">
         Unit {level.unit + 1}: {unit.title}<span className="unit-step"> · level {pos + 1} of {inUnit.length}</span>
       </div>

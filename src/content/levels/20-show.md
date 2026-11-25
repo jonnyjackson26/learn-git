@@ -6,7 +6,9 @@ Every commit has a **hash**, a long ID like `3f9a2c1e…`. You usually only need
 git log --oneline
 ```
 
-Find the commit `update sunday hours` and copy its hash (select it in the terminal and copy it). Then look inside the commit:
+Find the commit `update sunday hours` and copy its hash by selecting it with your mouse. In a terminal, selecting text copies it. (**Ctrl+C** doesn't copy in a terminal: it cancels whatever you're typing.)
+
+Then type `git show `, paste the hash with **Ctrl+V** or a right-click, and press Enter to look inside the commit:
 
 ```
 git show <hash>

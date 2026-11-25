@@ -46,7 +46,10 @@ export const HELP = `Only git commands are allowed in this terminal (isomorphic-
   Commits can be named by hash (abc1234), branch, tag, HEAD, HEAD~1, HEAD~2 ...
 
   clear  -  clear the screen      help  -  show this message
-  continue (or c)  -  go to the next level once its goals are met`
+  continue (or c)  -  go to the next level once its goals are met
+
+  Copy: select text (or Ctrl+Shift+C)    Paste: Ctrl+V or right-click
+  Ctrl+C cancels the current line`
 
 export async function author() {
   const name = (await git.getConfig({ fs, dir, path: 'user.name' })) || 'Learn Git User'

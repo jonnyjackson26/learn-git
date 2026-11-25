@@ -547,7 +547,10 @@ export default function App() {
               <Editor
                 path={active}
                 language={langOf(active)}
-                defaultValue={initial.current.get(active) ?? ''}
+                defaultValue={saved.current.get(active) ?? initial.current.get(active) ?? ''}
+                // keep the model (and its unsaved edits) alive when switching to the Instructions tab;
+                // closeTabs disposes models explicitly
+                keepCurrentModel
                 theme={theme.monaco}
                 onMount={ed => {
                   editorRef.current = ed

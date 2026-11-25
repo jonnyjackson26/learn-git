@@ -11,12 +11,6 @@ Or use generate-license-file. Either one reads node_modules and writes a text fi
 
 
 
-SKYLER NOTES:
-doesnt know diff ebtween git and github
-
-
-trys to click "git init" in the goals section, not type in terminal.
-and press enter ""  in level 1, not clear enough
 
 
 
@@ -76,13 +70,10 @@ he also staged in level 2 of unit 2 before the instructons told him to. thats re
 when it says stage and commit both files, this is the first time he sees two commands, and doesnt know that you need to do one after the other. and like press enter halfway thru
 
 
-when u click "continue" youre at the same hieght, at the bottom. going to a new level should scroll you up
-
 
 i tell him to change sundays hours. i dont have the word "from" before the origonal. 
 
 not clear about saving. 
-theres a bug when editing files. when you go to hours.txt and edit, then go back, it bring syou back to the orignal state of the file
 
 you only get told or options to do things in the UI in the first fwe levels. after that, I complteyl forget about the UI and only do terminal isntructions
 
