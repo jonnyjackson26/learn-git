@@ -17,6 +17,7 @@ export const CheckIcon = () => <S><path d="M5 12l5 5L20 7" /></S>
 export const PlusIcon = () => <S><path d="M12 5v14M5 12h14" /></S>
 export const MinusIcon = () => <S><path d="M5 12h14" /></S>
 export const UndoIcon = () => <S><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></S>
+export const RedoIcon = () => <S><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></S>
 export const TerminalIcon = () => <S><path d="M4 17l6-5-6-5M12 19h8" /></S>
 export const BranchIcon = () => <S size={14}><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="9" r="2" /><path d="M6 7v10M18 11c0 4-6 3-12 6" /></S>
 

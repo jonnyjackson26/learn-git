@@ -59,6 +59,53 @@ export async function readTree(dir: string): Promise<FsNode[]> {
   return nodes.sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1))
 }
 
+/** A full copy of the workspace (including .git): path -> file bytes, or null for a folder. */
+export type WsCopy = Map<string, Uint8Array | null>
+
+export async function captureWs(dir = ROOT, out: WsCopy = new Map()): Promise<WsCopy> {
+  for (const name of await pfs.readdir(dir)) {
+    const p = join(dir, name)
+    if ((await pfs.stat(p)).isDirectory()) { out.set(p, null); await captureWs(p, out) }
+    else out.set(p, (await pfs.readFile(p)) as Uint8Array)
+  }
+  return out
+}
+
+const sameBytes = (a: Uint8Array | null | undefined, b: Uint8Array | null | undefined) => {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+export function sameWs(a: WsCopy, b: WsCopy) {
+  if (a.size !== b.size) return false
+  for (const [p, v] of a) { if (!b.has(p) || !sameBytes(v, b.get(p))) return false }
+  return true
+}
+
+/** Make the workspace match `target`, touching only what differs. Returns the paths that changed. */
+export async function restoreWs(target: WsCopy): Promise<string[]> {
+  const cur = await captureWs()
+  const changed: string[] = []
+  const isDir = (m: WsCopy, p: string) => m.get(p) === null
+  // remove what shouldn't be there; reverse order puts children before their folder
+  for (const p of [...cur.keys()].sort().reverse()) {
+    if (target.has(p) && isDir(target, p) === isDir(cur, p)) continue
+    if (isDir(cur, p)) await pfs.rmdir(p); else await pfs.unlink(p)
+    changed.push(p)
+  }
+  // create / overwrite; sorted order puts folders before their children
+  for (const p of [...target.keys()].sort()) {
+    const v = target.get(p)!
+    const had = cur.has(p) && isDir(cur, p) === (v === null)
+    if (v === null) { if (!had) { await pfs.mkdir(p); changed.push(p) } }
+    else if (!had || !sameBytes(cur.get(p), v)) { await pfs.writeFile(p, v); changed.push(p) }
+  }
+  await (pfs as any).flush?.()
+  return changed
+}
+
 export async function initWorkspace() {
   await mkdirp(ROOT)
 }

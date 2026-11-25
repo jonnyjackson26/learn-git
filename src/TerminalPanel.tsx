@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { MutableRefObject, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import { SerializeAddon } from '@xterm/addon-serialize'
 import { HELP, runGit, tokenize, currentBranch, isRepo } from './gitShell'
 import { termTheme, Theme } from './themes'
 
@@ -16,9 +17,15 @@ interface Props {
   getHint: () => string | null
   /** every non-empty line the user submits */
   onCommand: (line: string) => void
+  /** run a git command as one undoable step */
+  track: (label: string, fn: () => Promise<void>) => Promise<void>
+  /** a clear happened; `undo` brings the old screen back, `redo` clears again */
+  onCleared: (undo: () => void, redo: () => void) => void
+  /** lets the app clear the screen as an undoable step (Clear button / menu) */
+  apiRef: MutableRefObject<{ clear: () => void } | null>
 }
 
-export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, getHint, onCommand }: Props) {
+export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, getHint, onCommand, track, onCleared, apiRef }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>()
   const fit = useRef<FitAddon>()
@@ -27,6 +34,8 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
   const contRef = useRef(onContinue); contRef.current = onContinue
   const hintRef = useRef(getHint); hintRef.current = getHint
   const cmdRef = useRef(onCommand); cmdRef.current = onCommand
+  const trackRef = useRef(track); trackRef.current = track
+  const clearedRef = useRef(onCleared); clearedRef.current = onCleared
   const resetRef = useRef<() => void>()
   // Ctrl+C tip popup: null = hidden; otherwise whether text was selected when Ctrl+C was pressed
   const [tip, setTip] = useState<null | { hadSelection: boolean }>(null)
@@ -44,6 +53,8 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
     })
     const f = new FitAddon()
     t.loadAddon(f)
+    const ser = new SerializeAddon()
+    t.loadAddon(ser)
     t.open(host.current!)
     term.current = t; fit.current = f
 
@@ -68,6 +79,21 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
     }
 
     resetRef.current = () => { buf = ''; cursor = 0; t.clear(); t.write('\x1b[2J\x1b[H'); prompt() }
+    // Undoable clear: keep a copy of the screen so undo can bring it back. Whatever is being typed
+    // on the prompt line survives both directions.
+    const wipe = () => { t.clear(); t.write('\x1b[2J\x1b[H') }
+    const reprompt = () => promptLen().then(p => { t.write(p.text + buf); t.write('\x1b[' + (p.len + cursor + 1) + 'G') })
+    const clearTracked = (withPrompt: boolean) => {
+      const saved = ser.serialize()
+      wipe()
+      if (withPrompt) reprompt()
+      clearedRef.current(
+        () => { t.reset(); t.write(saved + '\r\n'); reprompt() },
+        () => { wipe(); reprompt() },
+      )
+    }
+    apiRef.current = { clear: () => clearTracked(true) }
+
     t.writeln('\x1b[1mLearn Git terminal\x1b[0m — git commands only (isomorphic-git). Type \x1b[36mhelp\x1b[0m.')
     prompt()
 
@@ -76,7 +102,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       if (!args.length) return
       const [bin, ...rest] = args
       cmdRef.current(line.trim())
-      if (bin === 'clear' || bin === 'cls') { t.clear(); t.write('\x1b[2J\x1b[H'); return }
+      if (bin === 'clear' || bin === 'cls') { clearTracked(false); return }
       if (bin === 'help') { t.write(HELP.replace(/\n/g, '\r\n') + '\r\n'); return }
       if (bin === 'continue' || bin === 'c') {
         const r = await contRef.current()
@@ -88,12 +114,14 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
         t.write(`\x1b[31mCommand not allowed: '${bin}'. This terminal only runs git commands (plus help, clear and continue).\x1b[0m\r\n`)
         return
       }
-      try {
-        await runGit(rest, { write: s => t.write(s), onFsChange: () => fsCb.current() })
-      } catch (e: any) {
-        t.write(`\x1b[31m${String(e?.message || e).replace(/\n/g, '\r\n')}\x1b[0m\r\n`)
-      }
-      await fsCb.current()
+      await trackRef.current(line.trim(), async () => {
+        try {
+          await runGit(rest, { write: s => t.write(s), onFsChange: () => fsCb.current() })
+        } catch (e: any) {
+          t.write(`\x1b[31m${String(e?.message || e).replace(/\n/g, '\r\n')}\x1b[0m\r\n`)
+        }
+        await fsCb.current()
+      })
       const hint = hintRef.current()
       if (hint) t.write(`\r\n\x1b[32m${hint}\x1b[0m\r\n`)
     }

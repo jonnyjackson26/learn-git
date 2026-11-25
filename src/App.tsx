@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
 import {
-  FsNode, ROOT, basename, copyRec, dirname, exists, initWorkspace, join, langOf, mkdirp, pfs, readTree, rmrf,
+  FsNode, ROOT, WsCopy, basename, captureWs, copyRec, dirname, exists, initWorkspace, join, langOf, mkdirp, pfs, readTree,
+  restoreWs, rmrf, sameWs,
 } from './fs'
+import { Entry, History } from './history'
 import {
   StatusRow, commitAll, currentBranch, discardPaths, isRepo as checkRepo, mergeState, stagePaths, statusRows, unstagePaths,
 } from './gitShell'
@@ -23,12 +25,25 @@ import { levels, setupLevel, units } from './content/levels'
 import { Snapshot, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
-import { BranchIcon, PaletteIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
+import { BranchIcon, PaletteIcon, RedoIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
 
 for (const t of themes) if (t.monacoDef) monaco.editor.defineTheme(t.monaco, t.monacoDef)
 
 const rel = (p: string) => p.slice(ROOT.length + 1)
 const findModel = (p: string) => monaco.editor.getModels().find(m => m.uri.path === p)
+
+/** Layout state that undo/redo can put back. */
+interface Ui {
+  sidebar: boolean; sideW: number; panelH: number; filesH: number; scmH: number
+  scmOpen: boolean; graphOpen: boolean; expanded: Set<string>; theme: Theme
+}
+type PageId = 'instructions' | 'definitions'
+/** Which editor tabs are open and which one shows. */
+interface View { tabs: string[]; active: string | null; page: PageId }
+const sameView = (a: View, b: View) => a.active === b.active && a.page === b.page && a.tabs.join('\n') === b.tabs.join('\n')
+const viewName = (v: View) => (v.active ? basename(v.active) : v.page === 'instructions' ? 'Instructions' : 'Definitions')
+/** Workspace state for git/file undo: every file (with .git) plus which goals had latched. */
+interface WsState { files: WsCopy; latch: boolean[]; completed: boolean }
 
 function loadTheme(): Theme {
   try { const id = localStorage.getItem('theme'); return themes.find(t => t.id === id) || themes[0] } catch { return themes[0] }
@@ -91,6 +106,140 @@ export default function App() {
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
 
+  // ---------- undo / redo ----------
+  // One shared timeline (src/history.ts). Layout changes store before/after values, tab changes
+  // store before/after views, and git/file changes store a full copy of the workspace before and
+  // after. History is per level: enterLevel clears it.
+  const hist = useRef(new History()).current
+  const [, setHistVer] = useState(0)
+  useEffect(() => hist.subscribe(() => setHistVer(v => v + 1)), [hist])
+
+  const uiRef = useRef<Ui>(null!)
+  uiRef.current = { sidebar, sideW, panelH, filesH, scmH, scmOpen, graphOpen, expanded, theme }
+  const applyUi = (p: Partial<Ui>) => {
+    const set: { [K in keyof Ui]: (v: Ui[K]) => void } = {
+      sidebar: setSidebar, sideW: setSideW, panelH: setPanelH, filesH: setFilesH, scmH: setScmH,
+      scmOpen: setScmOpen, graphOpen: setGraphOpen, expanded: setExpanded, theme: setTheme,
+    }
+    for (const k of Object.keys(p) as (keyof Ui)[]) (set[k] as (v: unknown) => void)(p[k])
+    uiRef.current = { ...uiRef.current, ...p }
+  }
+  /** Record a layout change that has already been applied. */
+  const recordUi = (label: string, before: Partial<Ui>, after: Partial<Ui>) => {
+    uiRef.current = { ...uiRef.current, ...after }
+    hist.push({ label, undo: () => applyUi(before), redo: () => applyUi(after) })
+  }
+  /** Apply a layout change as one undo step. */
+  const changeUi = (label: string, after: Partial<Ui>) => {
+    const keys = Object.keys(after) as (keyof Ui)[]
+    const before: Partial<Ui> = {}
+    for (const k of keys) (before as Record<string, unknown>)[k] = uiRef.current[k]
+    if (keys.every(k => before[k] === after[k])) return
+    applyUi(after)
+    recordUi(label, before, after)
+  }
+  const toggleSidebar = () => changeUi(uiRef.current.sidebar ? 'Hide sidebar' : 'Show sidebar', { sidebar: !uiRef.current.sidebar })
+  const toggleFolder = (p: string) => {
+    const n = new Set(uiRef.current.expanded), was = n.has(p)
+    was ? n.delete(p) : n.add(p)
+    changeUi(`${was ? 'Collapse' : 'Expand'} ${p === ROOT ? 'Explorer' : basename(p)}`, { expanded: n })
+  }
+
+  // tabs
+  const activeRef = useRef(active); activeRef.current = active
+  const pageRef = useRef(page); pageRef.current = page
+  /** unsaved text of tabs closed by the user or by undo, so undo/redo can reopen them as they were */
+  const closedBuffers = useRef(new Map<string, string>())
+  const viewNow = (): View => ({ tabs: tabsRef.current, active: activeRef.current, page: pageRef.current })
+  const applyView = async (v: View) => {
+    const cur = tabsRef.current
+    const nowDirty = new Set(dirtyRef.current)
+    for (const p of cur.filter(p => !v.tabs.includes(p))) {
+      const m = findModel(p)
+      if (m && nowDirty.has(p)) closedBuffers.current.set(p, m.getValue())
+      m?.dispose(); saved.current.delete(p); initial.current.delete(p); nowDirty.delete(p)
+    }
+    const next: string[] = []
+    for (const p of v.tabs) {
+      if (cur.includes(p)) { next.push(p); continue }
+      let text: string
+      try { text = (await pfs.readFile(p, 'utf8')) as string } catch { continue } // file is gone
+      saved.current.set(p, text); initial.current.set(p, text)
+      const buf = closedBuffers.current.get(p)
+      if (buf !== undefined) {
+        closedBuffers.current.delete(p)
+        findModel(p)?.dispose()
+        monaco.editor.createModel(buf, langOf(p), monaco.Uri.parse(p))
+        if (buf !== text) nowDirty.add(p)
+      }
+      next.push(p)
+    }
+    const act = v.active && next.includes(v.active) ? v.active : null
+    tabsRef.current = next; dirtyRef.current = nowDirty; activeRef.current = act; pageRef.current = v.page
+    setTabs(next); setDirty(nowDirty); setActive(act); setPage(v.page)
+  }
+  /** Record a tab change. `nav` (just switching) steps merge, so clicking around costs one undo. */
+  const recordView = (label: string, before: View, after: View, nav = false) => {
+    if (sameView(before, after)) return
+    const e: Entry & { nav: boolean; after: View } = {
+      label, nav, after,
+      undo: () => applyView(before),
+      redo: () => applyView(e.after),
+      merge: next => {
+        const n = next as typeof e
+        if (!e.nav || !n.nav) return false
+        e.after = n.after; e.label = n.label; return true
+      },
+      isNoop: () => sameView(before, e.after),
+    }
+    hist.push(e)
+  }
+  const switchView = (to: Partial<View>) => {
+    const before = viewNow(), after = { ...before, ...to }
+    activeRef.current = after.active; pageRef.current = after.page
+    setActive(after.active); setPage(after.page)
+    if (to.page === 'instructions') setFromLesson(false)
+    recordView(`Switch to ${viewName(after)}`, before, after, true)
+  }
+
+  // git / files
+  const termApi = useRef<{ clear: () => void } | null>(null)
+  const completedRef = useRef(completed); completedRef.current = completed
+  const applyWs = async (s: WsState) => {
+    const changed = new Set(await restoreWs(s.files))
+    latchRef.current = [...s.latch]; store('lg.latch', JSON.stringify(latchRef.current))
+    // an open file that the restore changed reloads from disk, dropping unsaved edits
+    const d = new Set(dirtyRef.current)
+    for (const p of tabsRef.current) {
+      if (!changed.has(p) || !d.has(p)) continue
+      d.delete(p)
+      try {
+        const text = (await pfs.readFile(p, 'utf8')) as string
+        saved.current.set(p, text); findModel(p)?.setValue(text)
+      } catch { /* deleted; refresh closes the tab */ }
+    }
+    dirtyRef.current = d; setDirty(d)
+    await refresh()
+    if (!doneRef.current) {
+      announced.current = false
+      const id = levels[levelIdxRef.current]?.id
+      if (!s.completed && id) setCompleted(c => {
+        if (!c.has(id)) return c
+        const n = new Set(c); n.delete(id); store('lg.completed', JSON.stringify([...n])); return n
+      })
+    }
+  }
+  /** Run a git/file action as one undo step (recorded only if the workspace actually changed). */
+  const trackWs = (label: string, fn: () => Promise<unknown>) => hist.run(async () => {
+    const id = levels[levelIdxRef.current]?.id
+    const before: WsState = { files: await captureWs(), latch: [...latchRef.current], completed: !!id && completedRef.current.has(id) }
+    try { await fn() } catch (e: any) { say(String(e?.message || e)) }
+    const files = await captureWs()
+    if (sameWs(before.files, files)) return
+    const after: WsState = { files, latch: [...latchRef.current], completed: true }
+    hist.push({ label, undo: () => applyWs(before), redo: () => applyWs(after) })
+  })
+
   // ---------- IDE tour ----------
   const [touring, setTouring] = useState<{ steps?: TourStep[] } | null>(null)
   const tourRestore = useRef<(() => void) | null>(null)
@@ -115,7 +264,7 @@ export default function App() {
   }) // re-bind every render so startTour sees fresh state
 
   // ---------- definitions ----------
-  const showPage = (p: 'instructions' | 'definitions') => { setActive(null); setPage(p); if (p === 'instructions') setFromLesson(false) }
+  const showPage = (p: PageId) => switchView({ active: null, page: p })
   useEffect(() => {
     const h = (e: Event) => {
       const id = (e as CustomEvent<string>).detail
@@ -221,12 +370,34 @@ export default function App() {
   const openFile = useCallback(async (p: string) => {
     if (!tabsRef.current.includes(p)) {
       let text = ''
-      try { text = (await pfs.readFile(p, 'utf8')) as string } catch { say('Cannot open file'); return }
+      try { text = (await pfs.readFile(p, 'utf8')) as string } catch { say('Cannot open file'); return false }
       saved.current.set(p, text); initial.current.set(p, text)
+      closedBuffers.current.delete(p)
       setTabs(t => [...t, p])
     }
     setActive(p)
+    return true
   }, [])
+
+  /** Open (or switch to) a file tab as an undo step. */
+  const userOpen = async (p: string) => {
+    const before = viewNow(), had = before.tabs.includes(p)
+    if (!(await openFile(p))) return
+    recordView(had ? `Switch to ${basename(p)}` : `Open ${basename(p)}`, before,
+      { tabs: had ? before.tabs : [...before.tabs, p], active: p, page: before.page }, had)
+  }
+  /** Close file tabs as an undo step; undo reopens them with any unsaved edits. */
+  const userClose = (paths: string[]) => {
+    const d = paths.filter(p => dirtyRef.current.has(p))
+    if (d.length && !window.confirm(`Discard unsaved changes in ${d.map(basename).join(', ')}?`)) return
+    for (const p of d) { const m = findModel(p); if (m) closedBuffers.current.set(p, m.getValue()) }
+    const before = viewNow()
+    const rest = before.tabs.filter(p => !paths.includes(p))
+    const idx = before.tabs.findIndex(p => paths.includes(p))
+    const act = before.active && paths.includes(before.active) ? rest[Math.min(idx, rest.length - 1)] ?? null : before.active
+    closeTabs(paths, true)
+    recordView(`Close ${paths.map(basename).join(', ')}`, before, { tabs: rest, active: act, page: before.page })
+  }
 
   const closeTabs = useCallback((paths: string[], force = false) => {
     if (!force) {
@@ -246,6 +417,7 @@ export default function App() {
   /** Build a level's starting workspace and switch to its instructions. */
   const enterLevel = useCallback(async (i: number, clearTerm: boolean) => {
     const lvl = levels[i]; if (!lvl) return
+    hist.clear(); closedBuffers.current.clear() // undo history is per level
     closeTabs(tabsRef.current, true)
     await setupLevel(lvl)
     await (pfs as any).flush?.()
@@ -282,43 +454,41 @@ export default function App() {
 
   const goToLevel = (i: number) => { enterLevel(i, true) }
 
-  const saveFile = useCallback(async (p: string | null) => {
-    if (!p) return
+  const writeTab = async (p: string) => {
     const m = findModel(p); if (!m) return
     const text = m.getValue()
     await pfs.writeFile(p, text, 'utf8')
     saved.current.set(p, text)
     setDirty(d => { const n = new Set(d); n.delete(p); return n })
-    refresh()
-  }, [refresh])
-
-  const saveAll = async () => { for (const p of [...dirtyRef.current]) await saveFile(p) }
+  }
+  const saveFile = (p: string | null) => { if (p) trackWs(`Save ${basename(p)}`, async () => { await writeTab(p); await refresh() }) }
+  const saveAll = () => trackWs('Save all', async () => { for (const p of [...dirtyRef.current]) await writeTab(p); await refresh() })
 
   // ---------- explorer actions ----------
   const ask = (q: QuickState) => setQuick(q)
   const newFile = (dir: string) => {
     setExpanded(s => new Set(s).add(dir))
     ask({
-      placeholder: 'File name (e.g. src/index.ts)', onSubmit: async name => {
+      placeholder: 'File name (e.g. src/index.ts)', onSubmit: name => trackWs(`New file ${name}`, async () => {
         const p = join(dir, name.replace(/^\/+/, ''))
         if (await exists(p)) return say('A file or folder with that name already exists')
         await mkdirp(dirname(p)); await pfs.writeFile(p, '', 'utf8')
         await refresh(); openFile(p)
-      },
+      }),
     })
   }
   const newFolder = (dir: string) => {
     setExpanded(s => new Set(s).add(dir))
     ask({
-      placeholder: 'Folder name', onSubmit: async name => {
+      placeholder: 'Folder name', onSubmit: name => trackWs(`New folder ${name}`, async () => {
         const p = join(dir, name.replace(/^\/+/, ''))
         if (await exists(p)) return say('A file or folder with that name already exists')
-        await mkdirp(p); setExpanded(s => new Set(s).add(p)); refresh()
-      },
+        await mkdirp(p); setExpanded(s => new Set(s).add(p)); await refresh()
+      }),
     })
   }
   const rename = (node: FsNode) => ask({
-    placeholder: 'New name', initial: node.name, onSubmit: async name => {
+    placeholder: 'New name', initial: node.name, onSubmit: name => trackWs(`Rename ${node.name} to ${name}`, async () => {
       const to = join(dirname(node.path), name)
       if (to === node.path) return
       if (await exists(to)) return say('Target already exists')
@@ -327,18 +497,24 @@ export default function App() {
       await copyRec(node.path, to); await rmrf(node.path)
       await refresh()
       if (!node.isDir) openFile(to)
-    },
+    }),
   })
   const del = (node: FsNode) => {
     if (!window.confirm(`Delete '${node.name}'${node.isDir ? ' and its contents' : ''}?`)) return
-    closeTabs(tabsRef.current.filter(t => t === node.path || t.startsWith(node.path + '/')), true)
-    rmrf(node.path).then(refresh)
+    trackWs(`Delete ${node.name}`, async () => {
+      closeTabs(tabsRef.current.filter(t => t === node.path || t.startsWith(node.path + '/')), true)
+      await rmrf(node.path); await refresh()
+    })
   }
 
-  const upload = async (files: FileList | null) => {
-    if (!files) return
-    for (const f of Array.from(files)) await pfs.writeFile(join(ROOT, f.name), new Uint8Array(await f.arrayBuffer()))
-    refresh(); say(`Uploaded ${files.length} file(s)`)
+  const upload = async (list: FileList | null) => {
+    if (!list) return
+    const files = Array.from(list) // the input is cleared right after this call
+    await trackWs(`Upload ${files.length} file(s)`, async () => {
+      for (const f of files) await pfs.writeFile(join(ROOT, f.name), new Uint8Array(await f.arrayBuffer()))
+      await refresh()
+    })
+    say(`Uploaded ${files.length} file(s)`)
   }
 
   const explorerMenu = (e: React.MouseEvent, node: FsNode | null) => {
@@ -353,16 +529,21 @@ export default function App() {
   }
 
   // ---------- git (SCM view) ----------
-  const gitDo = (fn: () => Promise<unknown>) => async () => { try { await fn() } catch (e: any) { say(String(e?.message || e)) } await refresh() }
-  const scmInit = gitDo(() => git.init({ fs: lfs, dir: ROOT, defaultBranch: 'main' }))
+  const gitDo = (label: string, fn: () => Promise<unknown>) => () => trackWs(label, async () => {
+    try { await fn() } catch (e: any) { say(String(e?.message || e)) }
+    await refresh()
+  })
+  const scmInit = gitDo('Initialize repository', () => git.init({ fs: lfs, dir: ROOT, defaultBranch: 'main' }))
+  const fileList = (f: string[]) => f.length === 1 ? f[0] : `${f.length} files`
 
   // ---------- quick pick ----------
+  const chooseTheme = (t: Theme) => { changeUi(`Change theme to ${t.name}`, { theme: t }); setTheme(t) }
   const pickTheme = () => {
     const prev = theme
     setQuick({
       placeholder: 'Select Color Theme (Up/Down to preview)',
       activeLabel: theme.name,
-      items: themes.map(t => ({ label: t.name, detail: t.type === 'dark' ? 'dark' : t.type === 'light' ? 'light' : 'high contrast', run: () => setTheme(t) })),
+      items: themes.map(t => ({ label: t.name, detail: t.type === 'dark' ? 'dark' : t.type === 'light' ? 'light' : 'high contrast', run: () => chooseTheme(t) })),
       onHighlight: it => { const t = themes.find(x => x.name === it?.label); if (t) { applyCssTheme(t); monaco.editor.setTheme(t.monaco) } },
       onCancel: () => setTheme(prev),
     })
@@ -371,7 +552,7 @@ export default function App() {
 
   const commands = (): { label: string; detail?: string; run: () => void }[] => [
     { label: 'Preferences: Color Theme', run: pickTheme },
-    { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: () => setSidebar(s => !s) },
+    { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: toggleSidebar },
     { label: 'Help: Take IDE Tour', run: () => startTour() },
     { label: 'Level: Select Level...', run: () => setQuick({
       placeholder: 'Go to level',
@@ -381,11 +562,11 @@ export default function App() {
     { label: 'File: New Folder...', run: () => newFolder(ROOT) },
     { label: 'File: Save', detail: 'Ctrl+S', run: () => saveFile(active) },
     { label: 'File: Save All', run: saveAll },
-    { label: 'File: Close Editor', detail: 'Ctrl+W', run: () => active && closeTabs([active]) },
+    { label: 'File: Close Editor', detail: 'Ctrl+W', run: () => active && userClose([active]) },
     { label: 'File: Upload Files...', run: () => fileInput.current?.click() },
-    { label: 'Terminal: Clear', run: () => setClearSig(n => n + 1) },
+    { label: 'Terminal: Clear', run: () => termApi.current?.clear() },
     { label: 'Git: Initialize Repository', run: scmInit },
-    ...themes.map(t => ({ label: 'Theme: ' + t.name, run: () => setTheme(t) })),
+    ...themes.map(t => ({ label: 'Theme: ' + t.name, run: () => chooseTheme(t) })),
   ]
   const palette = () => setQuick({ placeholder: 'Type a command', items: commands() })
 
@@ -394,9 +575,9 @@ export default function App() {
     const h = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? saveAll() : saveFile(active) }
-      else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); setSidebar(s => !s) }
+      else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar() }
       else if (mod && e.shiftKey && e.key.toLowerCase() === 'p' || e.key === 'F1') { e.preventDefault(); palette() }
-      else if (mod && e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); active && closeTabs([active]) }
+      else if (mod && e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); active && userClose([active]) }
     }
     window.addEventListener('keydown', h, true)
     return () => window.removeEventListener('keydown', h, true)
@@ -405,11 +586,19 @@ export default function App() {
   // ---------- resizing ----------
   const drag = (kind: 'side' | 'panel') => (e: React.MouseEvent) => {
     e.preventDefault()
+    const start = kind === 'side' ? sideW : panelH
+    let last = start
     const move = (ev: MouseEvent) => {
-      if (kind === 'side') setSideW(Math.max(160, Math.min(600, ev.clientX - 48)))
-      else setPanelH(Math.max(80, Math.min(window.innerHeight - 200, window.innerHeight - 22 - ev.clientY)))
+      if (kind === 'side') setSideW(last = Math.max(160, Math.min(600, ev.clientX - 48)))
+      else setPanelH(last = Math.max(80, Math.min(window.innerHeight - 200, window.innerHeight - 22 - ev.clientY)))
     }
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.classList.remove('dragging') }
+    const up = () => {
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.classList.remove('dragging')
+      if (last !== start) {
+        if (kind === 'side') recordUi('Resize sidebar', { sideW: start }, { sideW: last })
+        else recordUi('Resize panel', { panelH: start }, { panelH: last })
+      }
+    }
     document.body.classList.add('dragging')
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
   }
@@ -419,11 +608,18 @@ export default function App() {
     const startY = e.clientY
     const start = which === 'files' ? filesH : scmH
     const total = sidebarRef.current?.clientHeight ?? 600
+    let last = start
     const move = (ev: MouseEvent) => {
-      const h = Math.max(48, Math.min(total - 120, start + ev.clientY - startY))
+      const h = last = Math.max(48, Math.min(total - 120, start + ev.clientY - startY))
       which === 'files' ? setFilesH(h) : setScmH(h)
     }
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.classList.remove('dragging-row') }
+    const up = () => {
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.classList.remove('dragging-row')
+      if (last !== start) {
+        if (which === 'files') recordUi('Resize Explorer', { filesH: start }, { filesH: last })
+        else recordUi('Resize Source Control', { scmH: start }, { scmH: last })
+      }
+    }
     document.body.classList.add('dragging-row')
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
   }
@@ -453,19 +649,19 @@ export default function App() {
       { label: 'Save All', shortcut: 'Ctrl+Shift+S', run: saveAll },
       { sep: true },
       { label: 'Upload Files...', run: () => fileInput.current?.click() },
-      { label: 'Close Editor', shortcut: 'Ctrl+Alt+W', run: () => active && closeTabs([active]), disabled: !active },
+      { label: 'Close Editor', shortcut: 'Ctrl+Alt+W', run: () => active && userClose([active]), disabled: !active },
     ],
     View: [
       { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P', run: palette },
       { sep: true },
-      { label: 'Toggle Sidebar', shortcut: 'Ctrl+B', run: () => setSidebar(s => !s) },
+      { label: 'Toggle Sidebar', shortcut: 'Ctrl+B', run: toggleSidebar },
       { sep: true },
       { label: 'Color Theme...', run: pickTheme },
       { sep: true },
       { label: 'Take IDE Tour', run: () => startTour() },
     ],
     Terminal: [
-      { label: 'Clear Terminal', run: () => setClearSig(n => n + 1) },
+      { label: 'Clear Terminal', run: () => termApi.current?.clear() },
     ],
   }
 
@@ -510,7 +706,7 @@ export default function App() {
       <div className="main">
         <div className="activitybar">
           <div className="ab-top">
-            <button className={'ab' + (sidebar ? ' on' : '')} title="Files & Source Control (Ctrl+B)" onClick={() => setSidebar(s => !s)}>
+            <button className={'ab' + (sidebar ? ' on' : '')} title="Files & Source Control (Ctrl+B)" onClick={toggleSidebar}>
               <FilesIcon />{changeCount > 0 && <span className="ab-badge">{changeCount}</span>}
             </button>
           </div>
@@ -525,20 +721,20 @@ export default function App() {
               <Explorer tree={tree} expanded={expanded} active={active} marks={marks}
                 style={expanded.has(ROOT) ? { height: filesH } : { height: 'auto' }}
                 a={{
-                  open: openFile, refresh, newFile, newFolder, contextMenu: explorerMenu,
-                  toggle: p => setExpanded(s => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n }),
+                  open: userOpen, refresh, newFile, newFolder, contextMenu: explorerMenu,
+                  toggle: toggleFolder,
                 }} />
               <div className="sash-row" onMouseDown={dragPane('files')} />
-              <Scm isRepo={repo} branch={branch} rows={rows} merging={merging} conflicts={conflicts} open={scmOpen} setOpen={setScmOpen}
+              <Scm isRepo={repo} branch={branch} rows={rows} merging={merging} conflicts={conflicts} open={scmOpen} setOpen={o => changeUi(`${o ? 'Expand' : 'Collapse'} Source Control`, { scmOpen: o })}
                 style={!scmOpen ? { height: 'auto' } : repo && graphOpen ? { height: scmH } : { flex: '1 1 0' }}
                 onInit={scmInit}
-                onStage={f => gitDo(() => stagePaths(f))()} onUnstage={f => gitDo(() => unstagePaths(f))()}
-                onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)? This cannot be undone.`)) gitDo(() => discardPaths(f))() }}
-                onCommit={async m => { try { await commitAll(m) } catch (e: any) { say(String(e?.message || e)) } await refresh() }}
-                onOpen={r => openFile(join(ROOT, r))} />
+                onStage={f => gitDo(`Stage ${fileList(f)}`, () => stagePaths(f))()} onUnstage={f => gitDo(`Unstage ${fileList(f)}`, () => unstagePaths(f))()}
+                onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)?`)) gitDo(`Discard changes to ${fileList(f)}`, () => discardPaths(f))() }}
+                onCommit={m => gitDo(`Commit "${m}"`, () => commitAll(m))()}
+                onOpen={r => userOpen(join(ROOT, r))} />
               {repo && <>
                 <div className="sash-row" onMouseDown={dragPane('scm')} />
-                <GraphPane graph={graph} open={graphOpen} setOpen={setGraphOpen} style={graphOpen ? undefined : { flex: 'none', height: 'auto' }} />
+                <GraphPane graph={graph} open={graphOpen} setOpen={o => changeUi(`${o ? 'Expand' : 'Collapse'} Graph`, { graphOpen: o })} style={graphOpen ? undefined : { flex: 'none', height: 'auto' }} />
               </>}
             </div>
             <div className="sash v" onMouseDown={drag('side')} />
@@ -555,15 +751,22 @@ export default function App() {
               <span>Definitions</span>
             </div>
             {tabs.map(p => (
-              <div key={p} className={'tab' + (p === active ? ' active' : '')} onClick={() => setActive(p)}
-                onAuxClick={e => { if (e.button === 1) closeTabs([p]) }} title={rel(p)}>
+              <div key={p} className={'tab' + (p === active ? ' active' : '')} onClick={() => switchView({ active: p })}
+                onAuxClick={e => { if (e.button === 1) userClose([p]) }} title={rel(p)}>
                 <FileGlyph name={basename(p)} />
                 <span className={marks[rel(p)] ? 'g-' + marks[rel(p)] : ''}>{basename(p)}</span>
-                <span className="tab-close" onClick={e => { e.stopPropagation(); closeTabs([p]) }}>
+                <span className="tab-close" onClick={e => { e.stopPropagation(); userClose([p]) }}>
                   {dirty.has(p) ? <DotIcon /> : <CloseIcon />}
                 </span>
               </div>
             ))}
+            <div className="tab-actions">
+              {/* aria-disabled instead of disabled, so the "Nothing to undo" tooltip still shows */}
+              <button className="tb-btn" aria-disabled={!hist.nextUndo} onClick={() => hist.undo()}
+                title={hist.nextUndo ? `Undo: ${hist.nextUndo.label}` : 'Nothing to undo'}><UndoIcon /></button>
+              <button className="tb-btn" aria-disabled={!hist.nextRedo} onClick={() => hist.redo()}
+                title={hist.nextRedo ? `Redo: ${hist.nextRedo.label}` : 'Nothing to redo'}><RedoIcon /></button>
+            </div>
           </div>
           {active && <div className="crumbs">{rel(active).split('/').join(' › ')}</div>}
 
@@ -606,9 +809,10 @@ export default function App() {
             <div className="panel-tabs">
               <span className="panel-tab on">TERMINAL</span>
               <span className="spacer" />
-              <button title="Clear" onClick={() => setClearSig(n => n + 1)}>⌫</button>
+              <button title="Clear" onClick={() => termApi.current?.clear()}>⌫</button>
             </div>
             <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} getHint={getHint}
+              track={trackWs} apiRef={termApi} onCleared={(undo, redo) => hist.push({ label: 'Clear terminal', undo, redo })}
               onCommand={line => { commandsRef.current = [...commandsRef.current, line]; store('lg.cmds', JSON.stringify(commandsRef.current)) }} />
           </div>
         </div>
@@ -616,7 +820,7 @@ export default function App() {
 
       <div className="statusbar">
         <div className="sb-left">
-          <span className="sb-item" onClick={() => setSidebar(true)}><BranchIcon /> {repo ? branch ?? 'detached HEAD' : 'no repo'}</span>
+          <span className="sb-item" onClick={() => changeUi('Show sidebar', { sidebar: true })}><BranchIcon /> {repo ? branch ?? 'detached HEAD' : 'no repo'}</span>
           {repo && <span className="sb-item">{changeCount} change{changeCount === 1 ? '' : 's'}</span>}
           {toast && <span className="sb-item toast">{toast}</span>}
         </div>

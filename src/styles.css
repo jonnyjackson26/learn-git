@@ -87,6 +87,10 @@ body.dragging-row, body.dragging-row * { cursor: row-resize !important; user-sel
 .tab-close { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; margin-left: auto; opacity: 0; }
 .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
 .tab-close:hover { background: var(--selected); }
+.tab-actions { margin-left: auto; position: sticky; right: 0; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 6px; background: var(--tabInactive); }
+.tab-actions .tb-btn { height: 26px; padding: 0 5px; }
+.tab-actions .tb-btn[aria-disabled="true"] { opacity: .35; cursor: default; }
+.tab-actions .tb-btn[aria-disabled="true"]:hover { background: none; }
 .crumbs { height: 22px; flex: none; padding: 0 16px; display: flex; align-items: center; color: var(--fgMuted); background: var(--bg); font-size: 12px; }
 .editor-area { flex: 1; min-height: 0; background: var(--bg); position: relative; }
 .xwelcome { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; color: var(--fgMuted); }
