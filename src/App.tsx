@@ -65,6 +65,8 @@ export default function App() {
   const [sidebar, setSidebar] = useState(true)
   const [sideW, setSideW] = useState(260)
   const [panelH, setPanelH] = useState(170)
+  /** height to go back to when the maximized terminal is restored */
+  const restoreH = useRef(170)
   const [filesH, setFilesH] = useState(200)
   const [scmH, setScmH] = useState(260)
   const [scmOpen, setScmOpen] = useState(true)
@@ -810,6 +812,15 @@ export default function App() {
               <span className="panel-tab on">TERMINAL</span>
               <span className="spacer" />
               <button title="Clear" onClick={() => termApi.current?.clear()}>⌫</button>
+              {(() => {
+                const big = Math.max(170, Math.min(window.innerHeight - 200, Math.round(window.innerHeight * 0.7)))
+                const maxed = panelH >= big - 4
+                return <button title={maxed ? 'Restore terminal size' : 'Make terminal bigger'}
+                  onClick={() => {
+                    if (maxed) changeUi('Restore terminal size', { panelH: Math.min(restoreH.current, big - 40) })
+                    else { restoreH.current = panelH; changeUi('Maximize terminal', { panelH: big }) }
+                  }}>{maxed ? <RestoreIcon /> : <MaximizeIcon />}</button>
+              })()}
             </div>
             <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} getHint={getHint}
               track={trackWs} apiRef={termApi} onCleared={(undo, redo) => hist.push({ label: 'Clear terminal', undo, redo })}
@@ -859,3 +870,6 @@ export default function App() {
     </div>
   )
 }
+
+const MaximizeIcon = () => <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3.5 10.5 8 6l4.5 4.5" /></svg>
+const RestoreIcon = () => <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3.5 5.5 8 10l4.5-4.5" /></svg>
