@@ -110,6 +110,12 @@ kbd { background: var(--input); border: 1px solid var(--border); border-radius: 
   background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-left: 4px solid #ffe680;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); font-size: 13px; line-height: 1.45; animation: ctrlc-tip-in 0.15s ease-out; }
 .ctrlc-tip p { margin: 6px 0 0; }
+/* "more lines above/below" pills over the terminal */
+.term-more { position: absolute; left: 50%; transform: translateX(-50%); z-index: 9; padding: 3px 12px; border-radius: 12px;
+  font-size: 12px; background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); opacity: 0.92; white-space: nowrap; }
+.term-more:hover { opacity: 1; }
+.term-more.up { top: 40px; }
+.term-more.down { bottom: 8px; }
 .ctrlc-tip-close { position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; border-radius: 4px; font-size: 16px; line-height: 1; color: inherit; opacity: 0.7; }
 .ctrlc-tip-close:hover { opacity: 1; background: var(--hover); }
 @keyframes ctrlc-tip-in { from { opacity: 0; transform: translateY(-4px); } }

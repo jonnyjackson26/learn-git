@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react'
-import { Terminal } from '@xterm/xterm'
+import { IMarker, Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { HELP, runGit, tokenize, currentBranch, isRepo } from './gitShell'
@@ -37,9 +37,13 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
   const trackRef = useRef(track); trackRef.current = track
   const clearedRef = useRef(onCleared); clearedRef.current = onCleared
   const resetRef = useRef<() => void>()
+  const scrollRef = useRef<{ up: () => void; down: () => void }>()
   // Ctrl+C tip popup: null = hidden; otherwise whether text was selected when Ctrl+C was pressed
   const [tip, setTip] = useState<null | { hadSelection: boolean }>(null)
   const tipTimer = useRef<number>()
+  // Lines of the latest command's output hidden above / below the visible area (0 = nothing hidden)
+  const [hidden, setHidden] = useState({ above: 0, below: 0 })
+  const lastCmd = useRef<IMarker>()
   const showTip = (hadSelection: boolean) => {
     setTip({ hadSelection })
     window.clearTimeout(tipTimer.current)
@@ -167,12 +171,23 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
 
     const handleInput = async (data: string) => {
       if (data === '\r') {
+        // Mark the command line, so long output can be shown from its start and the
+        // "more lines above" pill knows where this command's output begins.
+        lastCmd.current?.dispose()
+        const mark = lastCmd.current = t.registerMarker(0)
         t.write('\r\n')
         const line = buf
         buf = ''; cursor = 0
         if (line.trim()) { history.push(line); hIdx = history.length }
         await exec(line)
         await prompt()
+        // Output taller than the terminal: show it from the top (newest commits in git log are
+        // there) instead of the bottom. Typing anything jumps back down to the prompt.
+        t.write('', () => {
+          const end = t.buffer.active.baseY + t.buffer.active.cursorY
+          if (mark && !mark.isDisposed && end - mark.line >= t.rows) t.scrollToLine(mark.line)
+          updateHidden()
+        })
       } else if (data === '\x7f') {
         if (cursor > 0) { buf = buf.slice(0, cursor - 1) + buf.slice(cursor); cursor--; redraw() }
       } else if (data === '\x03') {
@@ -196,10 +211,30 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       }
     }
 
-    const ro = new ResizeObserver(() => { try { f.fit() } catch { /* hidden */ } })
+    // ---- "more lines above / below" pills ----
+    const updateHidden = () => {
+      const b = t.buffer.active
+      const m = lastCmd.current
+      const above = m && !m.isDisposed ? Math.max(0, b.viewportY - m.line) : 0
+      const below = Math.max(0, b.baseY - b.viewportY)
+      setHidden(h => (h.above === above && h.below === below ? h : { above, below }))
+    }
+    scrollRef.current = {
+      up: () => { const m = lastCmd.current; if (m && !m.isDisposed) t.scrollToLine(m.line); t.focus() },
+      down: () => { t.scrollToBottom(); t.focus() },
+    }
+    const scrollSub = t.onScroll(updateHidden)
+    const parsedSub = t.onWriteParsed(updateHidden)
+    const viewport = host.current!.querySelector('.xterm-viewport')
+    viewport?.addEventListener('scroll', updateHidden)
+
+    const ro = new ResizeObserver(() => { try { f.fit() } catch { /* hidden */ } updateHidden() })
     const hostEl = host.current!
     ro.observe(hostEl)
-    return () => { d.dispose(); selSub.dispose(); hostEl.removeEventListener('contextmenu', onContextMenu); ro.disconnect(); t.dispose() }
+    return () => {
+      d.dispose(); selSub.dispose(); scrollSub.dispose(); parsedSub.dispose(); viewport?.removeEventListener('scroll', updateHidden)
+      hostEl.removeEventListener('contextmenu', onContextMenu); ro.disconnect(); t.dispose()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -211,6 +246,16 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
 
   return <>
     <div ref={host} className="term-host" />
+    {hidden.above > 0 && (
+      <button className="term-more up" onClick={() => scrollRef.current?.up()}>
+        ▲ {hidden.above} more {hidden.above === 1 ? 'line' : 'lines'} above, scroll up
+      </button>
+    )}
+    {hidden.below > 0 && (
+      <button className="term-more down" onClick={() => scrollRef.current?.down()}>
+        ▼ {hidden.below} more {hidden.below === 1 ? 'line' : 'lines'} below
+      </button>
+    )}
     {tip && (
       <div className="ctrlc-tip" role="status">
         <button className="ctrlc-tip-close" title="Dismiss" onClick={() => { setTip(null); term.current?.focus() }}>×</button>
