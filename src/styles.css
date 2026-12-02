@@ -198,6 +198,7 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .menubar-right { display: flex; justify-content: flex-end; gap: 4px; }
 .tb-btn { height: 22px; min-width: 22px; padding: 0 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px; color: var(--fg); }
 .tb-btn:hover { background: var(--hover); }
+a.tb-btn { text-decoration: none; }
 .tb-btn.round { width: 22px; padding: 0; justify-content: center; border: 1px solid var(--border); border-radius: 50%; font-weight: 700; }
 
 /* modal */

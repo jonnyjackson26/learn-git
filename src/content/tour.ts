@@ -48,7 +48,7 @@ export const tourSteps: TourStep[] = [
     body: 'Shows your current unit and level. Click it to jump to any level, even ones you haven’t reached yet.',
   },
   {
-    target: ['.menubar-right .tb-btn'],
+    target: ['.menubar-right button.tb-btn'],
     title: 'Reset & Help',
     body: 'Help explains how this site works. Reset erases all your files and progress, so use it carefully.',
   },

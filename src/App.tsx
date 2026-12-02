@@ -25,7 +25,7 @@ import { Hint, levels, runGoalEvent, setupLevel, units } from './content/levels'
 import { Snapshot, addCommands, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
-import { BranchIcon, PaletteIcon, RedoIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
+import { BranchIcon, PaletteIcon, RedoIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon, GitHubIcon } from './Icons'
 
 for (const t of themes) if (t.monacoDef) monaco.editor.defineTheme(t.monaco, t.monacoDef)
 
@@ -784,6 +784,8 @@ export default function App() {
           </button>
         </div>
         <div className="menubar-right">
+          <a className="tb-btn" href="https://github.com/jonnyjackson26/learn-git" target="_blank" rel="noopener noreferrer"
+            title="Star this project on GitHub"><GitHubIcon /> Star on GitHub</a>
           <button className="tb-btn" title="Reset everything" onClick={() => setConfirmReset(true)}><UndoIcon /> Reset</button>
           <button className="tb-btn" title="Help" onClick={() => setHelpOpen(true)}><span className="help-mark">?</span> Help</button>
         </div>
