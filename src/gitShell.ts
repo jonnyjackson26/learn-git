@@ -7,6 +7,8 @@ const dir = ROOT
 export interface ShellIO {
   write: (s: string) => void
   onFsChange: () => void
+  /** called when the command fails (prints an error), so callers can tell success from failure */
+  onFail?: () => void
 }
 
 const c = {
@@ -332,7 +334,7 @@ const VALUE_FLAGS = ['-m', '--message', '-am', '-n']
 
 export async function runGit(args: string[], io: ShellIO): Promise<void> {
   const out = (s = '') => io.write(s.replace(/\r?\n/g, '\r\n') + '\r\n')
-  const fail = (s: string) => out(c.red(s))
+  const fail = (s: string) => { io.onFail?.(); out(c.red(s)) }
   const [cmd, ...rest] = args
   const flag = (...f: string[]) => rest.some(a => f.includes(a))
   const value = (...f: string[]) => { const i = rest.findIndex(a => f.includes(a)); return i >= 0 ? rest[i + 1] : undefined }
@@ -341,8 +343,10 @@ export async function runGit(args: string[], io: ShellIO): Promise<void> {
   const headOid = async () => { try { return await git.resolveRef({ fs, dir, ref: 'HEAD' }) } catch { return null } }
 
   if (!cmd || cmd === 'help' || cmd === '--help') return out(GIT_HELP)
-  if (!GIT_COMMANDS.includes(cmd) && cmd !== '--version')
+  if (!GIT_COMMANDS.includes(cmd) && cmd !== '--version') {
+    io.onFail?.()
     return io.write(c.red(`git: '${cmd}' is not supported here. Type `) + c.cmd('git help') + c.red(' for the list of commands.') + '\r\n')
+  }
   if (cmd === 'version' || cmd === '--version') return out('git version 2.x (isomorphic-git)')
   if (cmd === 'init') {
     await git.init({ fs, dir, defaultBranch: 'main' })

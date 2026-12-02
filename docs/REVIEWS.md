@@ -53,7 +53,7 @@ All five are built, in `src/content/reviews.ts`. File and branch names below are
 6. Delete the drummer's two "soundcheck" commits and soundcheck.txt completely (reset --hard)
 7. Bring your setlist.txt changes back from the stash
 
-**Unit 5, final project: Ridgeline Outdoor Expo, year two** (prebuilt: main, food-trucks, booth-swap). Replaced the old capstone; saved capstone progress opens this level.
+**Unit 5, final project: Ridgeline Outdoor Expo, year two** (prebuilt: main, food-trucks, booth-swap). Replaced the old capstone.
 1. Copy only the "stay open later on Saturday" commit from food-trucks onto main (cherry-pick)
 2. Create a branch named parking and switch to it
 3. On parking, create a file named parking.txt and commit it
@@ -67,5 +67,7 @@ All five are built, in `src/content/reviews.ts`. File and branch names below are
 - `review: true` on a level shows its goals as numbered steps with a Hint button. The bottom box is the same as a normal level's.
 - `hint` on a goal: a `{ text, lesson }`, or a function of the workspace that returns one. The lesson link opens in place, so the review's workspace is kept.
 - `onPass` on a goal runs once, the first time it passes, and can change the workspace and return a message (shown as a toast and in the terminal). `Snapshot.fired[i]` is the command count when goal i's event ran, so a later step can require a command typed after it.
-- Progress is saved by level id (`lg.levelId`). Old saved level numbers are migrated through `LEGACY_LEVEL_ORDER`, and removed levels go to their replacement through `RENAMED_LEVELS`.
+- Steps count in order: a step only passes once every step before it has, and a command only counts if it worked and was typed during that step's turn (`Snapshot.since`, `Snapshot.failed`). `Snapshot.shown` lists the commits `git show` displayed.
+- Undo and redo also restore which steps passed and which events have happened, so undoing past an event makes it run again.
+- Progress is saved by level id (`lg.levelId`). Nothing is deployed yet, so there is no migration for old saved progress.
 - Mistakes that need a later unit's tools to undo (e.g. committing the secret file in Unit 2) get a hint to restart the review from the level menu.

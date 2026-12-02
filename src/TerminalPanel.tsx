@@ -19,6 +19,8 @@ interface Props {
   getHint: () => string | null
   /** every non-empty line the user submits */
   onCommand: (line: string) => void
+  /** the git command just recorded with onCommand failed (printed an error) */
+  onCommandFailed: () => void
   /** run a git command as one undoable step */
   track: (label: string, fn: () => Promise<void>) => Promise<void>
   /** a clear happened; `undo` brings the old screen back, `redo` clears again */
@@ -27,7 +29,7 @@ interface Props {
   apiRef: MutableRefObject<{ clear: () => void } | null>
 }
 
-export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, onTour, getHint, onCommand, track, onCleared, apiRef }: Props) {
+export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, onTour, getHint, onCommand, onCommandFailed, track, onCleared, apiRef }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>()
   const fit = useRef<FitAddon>()
@@ -37,6 +39,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
   const tourRef = useRef(onTour); tourRef.current = onTour
   const hintRef = useRef(getHint); hintRef.current = getHint
   const cmdRef = useRef(onCommand); cmdRef.current = onCommand
+  const failRef = useRef(onCommandFailed); failRef.current = onCommandFailed
   const trackRef = useRef(track); trackRef.current = track
   const clearedRef = useRef(onCleared); clearedRef.current = onCleared
   const resetRef = useRef<() => void>()
@@ -133,8 +136,9 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       }
       await trackRef.current(line.trim(), async () => {
         try {
-          await runGit(rest, { write: s => t.write(s), onFsChange: () => fsCb.current() })
+          await runGit(rest, { write: s => t.write(s), onFsChange: () => fsCb.current(), onFail: () => failRef.current() })
         } catch (e: any) {
+          failRef.current()
           t.write(`\x1b[31m${String(e?.message || e).replace(/\n/g, '\r\n')}\x1b[0m\r\n`)
         }
         await fsCb.current()

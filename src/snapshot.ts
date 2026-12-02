@@ -1,6 +1,6 @@
 import git from 'isomorphic-git'
 import { lfs, pfs, ROOT, join } from './fs'
-import { statusRows, isRepo, currentBranch, walk, mergeState, history } from './gitShell'
+import { statusRows, isRepo, currentBranch, walk, mergeState, history, resolveRev } from './gitShell'
 
 /** A read-only picture of the workspace, used by level goals to decide if they're met. */
 export interface Snapshot {
@@ -39,6 +39,29 @@ export interface Snapshot {
   fired: Record<number, number>
   /** terminal commands typed during the current level (set by the app, not by takeSnapshot) */
   commands: string[]
+  /** indexes into `commands` of git commands that failed (printed an error) */
+  failed: number[]
+  /** review levels: index into `commands` where the current goal's turn began (when the previous step was done) */
+  since: number
+  /** `git show <rev>` commands that worked: the command index and the subject of the commit it showed */
+  shown: { at: number; subject: string }[]
+}
+
+/** Fill in the snapshot's command info: what was typed, what failed, and which commits `git show` displayed. */
+export async function addCommands(snap: Snapshot, commands: string[], failed: number[]) {
+  snap.commands = commands
+  snap.failed = failed
+  snap.shown = []
+  if (!snap.isRepo) return
+  for (let i = 0; i < commands.length; i++) {
+    const m = /^git\s+show\s+(\S+)/.exec(commands[i].trim())
+    if (!m || failed.includes(i)) continue
+    const rev = m[1].replace(/:.*$/, '') // `git show HEAD:menu.txt` shows a file from that commit
+    try {
+      const oid = await resolveRev(rev)
+      snap.shown.push({ at: i, subject: (await git.readCommit({ fs: lfs, dir: ROOT, oid })).commit.message.split('\n')[0] })
+    } catch { /* no longer resolves */ }
+  }
 }
 
 export async function takeSnapshot(): Promise<Snapshot> {
@@ -49,7 +72,7 @@ export async function takeSnapshot(): Promise<Snapshot> {
   const snap: Snapshot = {
     isRepo: false, branch: null, branches: [], head: null, commits: 0, merges: 0,
     staged: [], committed: [], unstaged: [], untracked: [], tags: [], tagged: {}, annotatedTags: [], detached: false,
-    merging: false, conflicts: [], stashes: 0, history: [], branchLogs: {}, files, commands: [], fired: {},
+    merging: false, conflicts: [], stashes: 0, history: [], branchLogs: {}, files, commands: [], fired: {}, failed: [], since: 0, shown: [],
   }
   if (!(await isRepo())) return snap
   snap.isRepo = true

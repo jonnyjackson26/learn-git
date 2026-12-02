@@ -21,8 +21,8 @@ import Definitions from './Definitions'
 import { Term } from './content/definitions'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
-import { Hint, LEGACY_LEVEL_ORDER, RENAMED_LEVELS, levels, runGoalEvent, setupLevel, units } from './content/levels'
-import { Snapshot, takeSnapshot } from './snapshot'
+import { Hint, levels, runGoalEvent, setupLevel, units } from './content/levels'
+import { Snapshot, addCommands, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
 import { BranchIcon, PaletteIcon, RedoIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
@@ -43,7 +43,7 @@ interface View { tabs: string[]; active: string | null; page: PageId }
 const sameView = (a: View, b: View) => a.active === b.active && a.page === b.page && a.tabs.join('\n') === b.tabs.join('\n')
 const viewName = (v: View) => (v.active ? basename(v.active) : v.page === 'instructions' ? 'Instructions' : 'Definitions')
 /** Workspace state for git/file undo: every file (with .git) plus which goals had latched. */
-interface WsState { files: WsCopy; latch: boolean[]; completed: boolean }
+interface WsState { files: WsCopy; latch: boolean[]; latchedAt: Record<number, number>; fired: Record<number, number>; completed: boolean }
 
 function loadTheme(): Theme {
   try { const id = localStorage.getItem('theme'); return themes.find(t => t.id === id) || themes[0] } catch { return themes[0] }
@@ -101,9 +101,14 @@ export default function App() {
   const commandsRef = useRef<string[]>((() => { try { return JSON.parse(localStorage.getItem('lg.cmds') || '[]') } catch { return [] } })())
   /** goal index -> command count when its onPass event ran (see Snapshot.fired) */
   const firedRef = useRef<Record<number, number>>((() => { try { return JSON.parse(localStorage.getItem('lg.fired') || '{}') } catch { return {} } })())
-  /** goal events that are running right now */
-  const firingRef = useRef(new Set<number>())
+  /** goal index -> command count when it passed (review steps' commands count from the previous step's) */
+  const latchedAtRef = useRef<Record<number, number>>((() => { try { return JSON.parse(localStorage.getItem('lg.latchedAt') || '{}') } catch { return {} } })())
+  /** indexes into commandsRef of git commands that failed */
+  const failedRef = useRef<number[]>((() => { try { return JSON.parse(localStorage.getItem('lg.failed') || '[]') } catch { return [] } })())
+  /** the goal event running right now, if any */
   const eventRunRef = useRef<Promise<void> | null>(null)
+  /** bumped on every level entry, so work started in one level never lands in the next */
+  const levelRunRef = useRef(0)
   /** an event's message, printed in the terminal after the command that caused it */
   const eventMsgRef = useRef<string | null>(null)
   const refreshRef = useRef<() => Promise<void>>(async () => {})
@@ -219,6 +224,9 @@ export default function App() {
   const applyWs = async (s: WsState) => {
     const changed = new Set(await restoreWs(s.files))
     latchRef.current = [...s.latch]; store('lg.latch', JSON.stringify(latchRef.current))
+    // undoing past a goal event also forgets the event, so redoing the step runs it again
+    latchedAtRef.current = s.latchedAt; store('lg.latchedAt', JSON.stringify(s.latchedAt))
+    firedRef.current = s.fired; store('lg.fired', JSON.stringify(s.fired))
     // an open file that the restore changed reloads from disk, dropping unsaved edits
     const d = new Set(dirtyRef.current)
     for (const p of tabsRef.current) {
@@ -243,11 +251,12 @@ export default function App() {
   /** Run a git/file action as one undo step (recorded only if the workspace actually changed). */
   const trackWs = (label: string, fn: () => Promise<unknown>) => hist.run(async () => {
     const id = levels[levelIdxRef.current]?.id
-    const before: WsState = { files: await captureWs(), latch: [...latchRef.current], completed: !!id && completedRef.current.has(id) }
+    const progress = () => ({ latch: [...latchRef.current], latchedAt: latchedAtRef.current, fired: firedRef.current })
+    const before: WsState = { files: await captureWs(), ...progress(), completed: !!id && completedRef.current.has(id) }
     try { await fn() } catch (e: any) { say(String(e?.message || e)) }
     const files = await captureWs()
     if (sameWs(before.files, files)) return
-    const after: WsState = { files, latch: [...latchRef.current], completed: true }
+    const after: WsState = { files, ...progress(), completed: true }
     hist.push({ label, undo: () => applyWs(before), redo: () => applyWs(after) })
   })
 
@@ -302,42 +311,49 @@ export default function App() {
     const lvl = curLevel()
     const start = startRef.current
     if (!lvl || !start) return { done: false, states: [] as boolean[] }
+    // Checks can overlap (one command can trigger two). While an event is changing the workspace, wait for it,
+    // so no check ever sees it half done (and the terminal can print its message right after the command).
+    if (eventRunRef.current) await eventRunRef.current
+    const run = levelRunRef.current
+    // read the event record before the files: an event that finishes mid-snapshot then counts next time
+    const fired = firedRef.current
     const now = await takeSnapshot()
-    now.commands = commandsRef.current
-    now.fired = firedRef.current
-    // a goal that has passed stays checked for the rest of the level
+    await addCommands(now, commandsRef.current, failedRef.current)
+    now.fired = fired
+    if (run !== levelRunRef.current) return { done: false, states: [] as boolean[] } // the level changed meanwhile
+    // A goal that has passed stays checked for the rest of the level. In a review, steps count in order:
+    // a step can only pass once every step before it has, and its commands count from that moment on.
     const latch = latchRef.current
     let changed = false
-    const states = lvl.goals.map((g, i) => {
+    const states: boolean[] = []
+    lvl.goals.forEach((g, i) => {
+      const earlierDone = !lvl.review || states.every(Boolean)
+      now.since = lvl.review && i > 0 ? latchedAtRef.current[i - 1] ?? 0 : 0
       let ok = false
-      try { ok = g.test(now, start) } catch { /* treat as unmet */ }
-      if (ok && !latch[i]) { latch[i] = true; changed = true }
-      return ok || !!latch[i]
+      try { ok = earlierDone && g.test(now, start) } catch { /* treat as unmet */ }
+      if (ok && !latch[i]) { latch[i] = true; latchedAtRef.current = { ...latchedAtRef.current, [i]: commandsRef.current.length }; changed = true }
+      states.push(ok || !!latch[i])
     })
-    if (changed) store('lg.latch', JSON.stringify(latch))
+    if (changed) { store('lg.latch', JSON.stringify(latch)); store('lg.latchedAt', JSON.stringify(latchedAtRef.current)) }
     // a goal's onPass event runs once, the first time it passes (e.g. a teammate edits a file)
-    // Checks can overlap (one command can trigger two), so an event is marked as started right away and
-    // only recorded in `fired` once it has finished: goals that wait for it never see it half done.
-    const fire = lvl.goals.map((g, i) => i).filter(i => states[i] && lvl.goals[i].onPass && firedRef.current[i] === undefined && !firingRef.current.has(i))
-    if (fire.length) {
-      fire.forEach(i => firingRef.current.add(i))
+    const fire = lvl.goals.map((_, i) => i).filter(i => states[i] && lvl.goals[i].onPass && fired[i] === undefined && firedRef.current[i] === undefined)
+    if (fire.length && !eventRunRef.current) {
       eventRunRef.current = (async () => {
         for (const i of fire) {
           const at = commandsRef.current.length
           let msg: string | void = undefined
           try { msg = await runGoalEvent(lvl.goals[i]) } catch (e) { console.warn('goal event failed', e) }
+          await (pfs as any).flush?.()
+          if (run !== levelRunRef.current) return // the student left the level while it ran
           firedRef.current = { ...firedRef.current, [i]: at }
-          firingRef.current.delete(i)
           store('lg.fired', JSON.stringify(firedRef.current))
           if (msg) { eventMsgRef.current = msg; say(msg) }
         }
-        await (pfs as any).flush?.()
       })()
-      await eventRunRef.current
-      eventRunRef.current = null
+      try { await eventRunRef.current } finally { eventRunRef.current = null }
       setTimeout(() => refreshRef.current(), 0) // show the event's changes and re-check
     } else if (eventRunRef.current) {
-      // another check is running an event: wait for it, so the terminal can print its message right away
+      // an overlapping check is running the event: wait, so the terminal can print its message right after the command
       await eventRunRef.current
     }
     const done = states.every(Boolean)
@@ -385,21 +401,10 @@ export default function App() {
       await initWorkspace()
       let idx = -1
       try {
-        // progress used to be saved by level number; move an old number to its id once
-        const oldNum = localStorage.getItem('lg.level')
-        if (oldNum !== null) {
-          const id = LEGACY_LEVEL_ORDER[+oldNum]
-          if (id) store('lg.levelId', id)
-          localStorage.removeItem('lg.level')
-        }
         const savedId = localStorage.getItem('lg.levelId'), start = localStorage.getItem('lg.start')
         const done = JSON.parse(localStorage.getItem('lg.completed') || '[]') as string[]
         const savedIdx = levels.findIndex(l => l.id === savedId)
-        const replacement = savedId ? levels.findIndex(l => l.id === RENAMED_LEVELS[savedId]) : -1
-        if (replacement >= 0) {
-          // the saved level was removed: start its replacement fresh (its workspace is different)
-          setCompleted(new Set(done)); await enterLevel(replacement, false); idx = replacement
-        } else if (savedIdx >= 0 && start) {
+        if (savedIdx >= 0 && start) {
           idx = savedIdx; startRef.current = JSON.parse(start)
           levelIdxRef.current = idx; setLevelIdx(idx); setCompleted(new Set(done))
         }
@@ -467,6 +472,7 @@ export default function App() {
   /** Build a level's starting workspace and switch to its instructions. */
   const enterLevel = useCallback(async (i: number, clearTerm: boolean) => {
     const lvl = levels[i]; if (!lvl) return
+    levelRunRef.current++ // anything still running for the old level stops writing
     hist.clear(); closedBuffers.current.clear() // undo history is per level
     closeTabs(tabsRef.current, true)
     await setupLevel(lvl)
@@ -475,6 +481,8 @@ export default function App() {
     levelIdxRef.current = i; announced.current = false; doneRef.current = false
     commandsRef.current = []; store('lg.cmds', '[]')
     latchRef.current = []; store('lg.latch', '[]')
+    latchedAtRef.current = {}; store('lg.latchedAt', '{}')
+    failedRef.current = []; store('lg.failed', '[]')
     firedRef.current = {}; store('lg.fired', '{}'); eventMsgRef.current = null
     setLevelIdx(i); setGoalState(lvl.goals.map(() => false)); setLevelDone(false)
     store('lg.levelId', lvl.id); store('lg.start', JSON.stringify(startRef.current))
@@ -517,8 +525,9 @@ export default function App() {
     const h = lvl.goals[goal]?.hint
     if (!h) return null
     const now = await takeSnapshot()
-    now.commands = commandsRef.current
+    await addCommands(now, commandsRef.current, failedRef.current)
     now.fired = firedRef.current
+    now.since = goal > 0 ? latchedAtRef.current[goal - 1] ?? 0 : 0
     return { goal, hint: typeof h === 'function' ? h(now, start) : h }
   }, [evaluate]) // eslint-disable-line
 
@@ -891,7 +900,11 @@ export default function App() {
             </div>
             <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} onTour={() => startTour()} getHint={getHint}
               track={trackWs} apiRef={termApi} onCleared={(undo, redo) => hist.push({ label: 'Clear terminal', undo, redo })}
-              onCommand={line => { commandsRef.current = [...commandsRef.current, line]; store('lg.cmds', JSON.stringify(commandsRef.current)) }} />
+              onCommand={line => { commandsRef.current = [...commandsRef.current, line]; store('lg.cmds', JSON.stringify(commandsRef.current)) }}
+              onCommandFailed={() => {
+                const i = commandsRef.current.length - 1
+                if (i >= 0 && !failedRef.current.includes(i)) { failedRef.current = [...failedRef.current, i]; store('lg.failed', JSON.stringify(failedRef.current)) }
+              }} />
           </div>
         </div>
       </div>

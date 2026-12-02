@@ -5,14 +5,21 @@
  *    ("Stage vendors.txt"), never a vague state ("the folder is tracked").
  *  - Every step has a `hint`: what's missing right now in plain words, plus the lesson that taught it.
  *  - File and branch names are exact. Commit messages and file contents are up to the student.
+ *  - Steps count in order: a step passes only once every step before it has. A command only counts
+ *    if it worked and was typed during that step's turn (from `n.since` on), so use `ran()` for them.
  *  - `onPass` changes the workspace once a step passes (a scripted surprise, like a teammate's edit).
  *    `n.fired[i]` is the number of commands typed when step i's event ran.
+ *  - If a mistake can't be undone with what the student has learned so far, the hint says to restart.
  */
 import type { Goal, Hint, LevelDef, SetupTools } from './levels'
 import type { Snapshot } from '../snapshot'
 
 const hint = (text: string, lesson: string): Hint => ({ text, lesson })
-const ran = (n: Snapshot, re: RegExp, from = 0) => n.commands.slice(from).some(c => re.test(c.trim()))
+/** a command matching `re` worked, and was typed during this step's turn (or from `from`, if later) */
+const ran = (n: Snapshot, re: RegExp, from = 0) =>
+  n.commands.some((c, i) => i >= Math.max(n.since, from) && !n.failed.includes(i) && re.test(c.trim()))
+/** for a mistake the student can't undo yet with what they've learned */
+const restart = (review: string) => `You haven't learned how to undo that yet, so start this review again: pick "${review}" from the level menu at the top.`
 const log = (n: Snapshot, branch: string) => n.branchLogs[branch] ?? []
 const noMarkers = (s: string | undefined) => !!s && !/^(<{7}|={7}|>{7})/m.test(s)
 const count = (s: string | undefined, re: RegExp) => (s ?? '').match(re)?.length ?? 0
@@ -51,18 +58,21 @@ const createBranch = (name: string): Goal => ({
 /** "On branch X, create a file named F and commit it" */
 const commitNewFileOn = (branch: string, file: string): Goal => ({
   label: `On ${branch}, create a file named ${file} and commit it`,
-  test: n => n.branch === branch && n.committed.includes(file),
+  // the commit must be on the branch itself, not one made on main before the branch existed
+  test: n => n.branch === branch && n.committed.includes(file) && log(n, branch).length > log(n, 'main').length,
   hint: n => {
     if (n.branch !== branch) return hint(`You're on ${n.branch ?? 'a commit'}. Switch to ${branch} first, so the commit goes there.`, 'branch-commit')
     if (n.files[file] === undefined) return hint(`Create a new file named ${file}: right-click in the Explorer, choose New File, type anything in it, and save (Ctrl+S).`, 'gitignore')
+    if (n.committed.includes(file) && !n.staged.includes(file) && !n.unstaged.includes(file))
+      return hint(`${file} was committed on main, not on ${branch}. Change something in ${file}, save, and commit it here on ${branch}.`, 'branch-commit')
     return stageThenCommit(file, 'branch-commit')(n)
   },
 })
 
 /** "Switch back to main and merge X into it" (a fast-forward) */
-const mergeBack = (branch: string, file: string): Goal => ({
+const mergeBack = (branch: string): Goal => ({
   label: `Switch back to main and merge ${branch} into it`,
-  test: n => n.branch === 'main' && n.committed.includes(file),
+  test: n => n.branch === 'main' && log(n, branch).length > 0 && log(n, 'main').includes(log(n, branch)[0]),
   hint: n => n.branch !== 'main'
     ? hint(`You're on ${n.branch ?? 'a commit'}. Switch to main first: you always merge into the branch you're on.`, 'fast-forward')
     : hint(`You're on main. Now merge ${branch} into it.`, 'fast-forward'),
@@ -92,7 +102,7 @@ export const review1: LevelDef = {
     {
       label: 'Commit vendors.txt',
       test: n => n.committed.includes('vendors.txt'),
-      hint: hint('vendors.txt is in the staging area. Now make a commit, with a message that says what you saved.', 'commit'),
+      hint: stageThenCommit('vendors.txt'),
     },
     {
       label: 'View the commit history and find your commit',
@@ -111,7 +121,11 @@ const TACO_HOURS_JUNK = 'HOURS\n\nTuesday - Saturday: 11 AM - 9 PM\nOPEN 24/7 LO
 const SALSA = 'SECRET SALSA\n\nRoasted tomatillos, 3 serranos, garlic,\nlime, and a pinch of cumin.\n\nNever share this recipe.\n'
 const TACO_KEEP = ['.gitignore', 'README.md', 'menu.txt', 'hours.txt']
 const burrito11 = (n: Snapshot) => /Chicken Burrito[ .]*\$11\b/.test(n.files['menu.txt'] ?? '')
-const RESTART = 'Fixing that takes a tool from a later unit, so start this review again: pick it from the level menu at the top.'
+/** hours.txt is back to Rosa's real hours: none of the nephew's lines are left */
+const realHours = (n: Snapshot) => {
+  const h = n.files['hours.txt'] ?? ''
+  return h.includes('Tuesday - Saturday: 11 AM - 9 PM') && h.includes('Closed Sunday and Monday') && !/24\/7|FREE TACOS/i.test(h)
+}
 
 export const review2: LevelDef = {
   id: 'review-2', title: 'Unit 2 review', review: true,
@@ -135,7 +149,7 @@ export const review2: LevelDef = {
       label: 'Commit .gitignore, README.md, menu.txt and hours.txt (but not secret-salsa.txt)',
       test: n => TACO_KEEP.every(f => n.committed.includes(f)) && !n.committed.includes('secret-salsa.txt'),
       hint: n => {
-        if (n.committed.includes('secret-salsa.txt')) return hint('secret-salsa.txt was saved in a commit, which is what we needed to avoid. ' + RESTART, 'gitignore')
+        if (n.committed.includes('secret-salsa.txt')) return hint('secret-salsa.txt was saved in a commit, which is what we needed to avoid. ' + restart('Unit 2 review'), 'gitignore')
         if (n.staged.includes('secret-salsa.txt')) return hint('secret-salsa.txt is in the staging area. Unstage it before you commit.', 'unstage')
         const missing = TACO_KEEP.filter(f => !n.staged.includes(f) && !n.committed.includes(f))
         if (missing.length) return hint(`Stage the files that should be saved. Not staged yet: ${missing.join(', ')}.`, 'multi-stage')
@@ -160,16 +174,15 @@ export const review2: LevelDef = {
     },
     {
       label: "Rosa's nephew changed hours.txt. View exactly which lines he changed",
-      test: n => n.fired[4] !== undefined && ran(n, /^git\s+diff\b/, n.fired[4]),
-      hint: hint('Git can show the lines that changed in your files since the last commit. Ask it to show them.', 'diff'),
+      test: n => n.fired[4] !== undefined && ran(n, /^git\s+diff\b/, n.fired[4]),      hint: hint('Git can show the lines that changed in your files since the last commit. Ask it to show them.', 'diff'),
     },
     {
       label: 'Throw away his changes so hours.txt matches your last commit (don\'t commit them)',
-      test: n => n.fired[4] !== undefined && n.files['hours.txt'] === TACO_HOURS && !n.staged.includes('hours.txt') && !n.unstaged.includes('hours.txt'),
+      test: n => n.fired[4] !== undefined && realHours(n) && !n.staged.includes('hours.txt') && !n.unstaged.includes('hours.txt'),
       hint: n => {
         if (n.staged.includes('hours.txt')) return hint('His changes are in the staging area. Unstage them first, then throw them away.', 'unstage')
         if (n.unstaged.includes('hours.txt')) return hint('Put hours.txt back to how it was in your last commit. This throws his changes away for good.', 'restore')
-        return hint('His changes were committed. ' + RESTART, 'restore')
+        return hint("His changes were committed. Open hours.txt, delete his two lines so only Rosa's real hours are left, save, and commit that.", 'edit-committed')
       },
     },
   ],
@@ -203,7 +216,7 @@ export const review3: LevelDef = {
   goals: [
     createBranch('tournament'),
     commitNewFileOn('tournament', 'tournament.txt'),
-    mergeBack('tournament', 'tournament.txt'),
+    mergeBack('tournament'),
     {
       label: 'Merge practice-times into main',
       test: n => n.branch === 'main' && log(n, 'main').includes('add practice times'),
@@ -275,7 +288,7 @@ export const review4: LevelDef = {
   goals: [
     {
       label: 'Stash your unfinished changes to setlist.txt',
-      test: n => n.stashes > 0 || n.fired[4] !== undefined,
+      test: n => n.stashes > 0,
       hint: hint("Your setlist change isn't ready to commit. Set it aside (stash it) so you have a clean copy to fix things in. You'll bring it back at the end.", 'stash'),
     },
     {
@@ -283,6 +296,8 @@ export const review4: LevelDef = {
       test: (n, s) => n.committed.includes('poster.txt') && n.history.length === s.history.length,
       hint: (n, s) => {
         if (n.history.length > s.history.length) return hint('That made a new commit instead of changing the last one. Undo it with a soft reset (the changes stay staged), then try again.', 'reset')
+        if (n.files['poster.txt'] === undefined && n.stashes > 0)
+          return hint('poster.txt went into the stash with your setlist change, because it was staged. Bring the stash back, unstage poster.txt, and stash again. Then carry on.', 'stash')
         if (!n.staged.includes('poster.txt')) return hint('Stage poster.txt first. Then redo the last commit so it includes it.', 'amend')
         return hint('poster.txt is staged. Now change the last commit to include it, instead of making a new commit.', 'amend')
       },
@@ -296,14 +311,16 @@ export const review4: LevelDef = {
     },
     {
       label: 'Show the commit that raised the t-shirt price',
-      test: n => ran(n, /^git\s+show\s+(?!HEAD\s*$)\S+/i),
-      hint: hint("List the commits to find the one that raised the t-shirt price, and note its short ID (the hash). Then show that commit by its ID.", 'show'),
+      test: n => n.shown.some(s => s.at >= n.since && s.subject === PRICE_COMMIT),
+      hint: n => n.shown.some(s => s.at >= n.since)
+        ? hint("That's a different commit. Find the one whose message is about the t-shirt price, and show that one.", 'show')
+        : hint('List the commits to find the one that raised the t-shirt price, and note its short ID (the hash). Then show that commit by its ID.', 'show'),
     },
     {
       label: 'Undo the t-shirt price commit, but keep it in the history',
       test: n => reverted(n) && n.history.includes(PRICE_COMMIT),
       hint: n => n.history[0] && !n.history.includes(PRICE_COMMIT)
-        ? hint('The price commit is gone from the history. This step needs a new commit that undoes it instead. ' + RESTART, 'revert')
+        ? hint('The price commit is gone from the history, but this step needs it kept, with a new commit that undoes it. ' + restart('Unit 4 review'), 'revert')
         : hint('Make a new commit that does the opposite of the price change, using the price commit\'s ID. That way the history keeps both.', 'revert'),
       onPass: async t => {
         await commitFiles(t, { 'soundcheck.txt': 'testing 1 2\n' }, 'soundcheck 1')
@@ -322,7 +339,7 @@ export const review4: LevelDef = {
       label: 'Bring your setlist.txt changes back from the stash',
       test: n => n.stashes === 0 && ran(n, /^git\s+stash\s+(pop|apply)\b/) && /Blackberry Blossom/.test(n.files['setlist.txt'] ?? ''),
       hint: n => n.stashes === 0
-        ? hint('The stash is empty, and the new song is gone from setlist.txt. ' + RESTART, 'stash')
+        ? hint('The stash is empty, and the new song is gone from setlist.txt. ' + restart('Unit 4 review'), 'stash')
         : hint('Take your setlist change back out of the stash, and remove it from the stash list at the same time.', 'stash'),
     },
   ],
@@ -359,18 +376,21 @@ export const review5: LevelDef = {
       label: 'Copy only the "stay open later on Saturday" commit from food-trucks onto main',
       test: n => log(n, 'main').includes(SATURDAY_FIX) && !log(n, 'main').some(m => /food truck/i.test(m)),
       hint: n => {
-        if (log(n, 'main').some(m => /food truck/i.test(m))) return hint('The unfinished food truck commits ended up on main too. ' + RESTART, 'cherry-pick')
+        if (log(n, 'main').some(m => /food truck/i.test(m)))
+          return hint('The unfinished food truck commits ended up on main too. Move main back to the commit it was on before with a hard reset, then copy just the Saturday fix.', 'reset')
         if (n.branch !== 'main') return hint(`You're on ${n.branch ?? 'a commit'}. Switch to main first: the commit gets copied onto the branch you're on.`, 'cherry-pick')
         return hint('List the commits on food-trucks to find the Saturday fix and its ID. Then, on main, copy just that one commit.', 'cherry-pick')
       },
     },
     createBranch('parking'),
     commitNewFileOn('parking', 'parking.txt'),
-    mergeBack('parking', 'parking.txt'),
+    mergeBack('parking'),
     {
       label: 'Merge booth-swap into main, fix the conflict in vendors.txt so booth 3 has one vendor, and commit the merge',
       test: n => log(n, 'main').includes(BOOTH_SWAP) && !n.merging && noMarkers(n.files['vendors.txt']) && count(n.files['vendors.txt'], /^Booth 3\b/gm) === 1,
       hint: n => {
+        if (!n.merging && log(n, 'main').includes(BOOTH_SWAP))
+          return hint("The merge was committed, but vendors.txt still isn't fixed. Keep one Booth 3 line, delete the other one and any <<<<<<<, ======= and >>>>>>> lines, save, and commit again.", 'conflict')
         if (!n.merging) return n.branch !== 'main'
           ? hint(`You're on ${n.branch ?? 'a commit'}. Switch to main first.`, 'conflict')
           : hint('Merge booth-swap into main. Both branches gave booth 3 to a different vendor, so expect a conflict.', 'conflict')

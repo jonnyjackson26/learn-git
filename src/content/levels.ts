@@ -558,15 +558,5 @@ export const units: Unit[] = [
 /** every level in order, numbered from 0 */
 export const levels: Level[] = units.flatMap((u, unit) => u.levels.map(l => ({ ...l, body: renderDemos(l.body), unit })))
 
-/** Level order from before progress was saved by id, used once to move an old saved level number to its id. */
-export const LEGACY_LEVEL_ORDER = [
-  'welcome', 'init', 'repo', 'stage', 'commit', 'log', 'workflow', 'multi-stage', 'edit-committed', 'restore',
-  'diff', 'unstage', 'gitignore', 'branch-intro', 'branch-create', 'branch-commit', 'fast-forward', 'merge-commit',
-  'branch-delete', 'conflict', 'show', 'detached', 'amend', 'revert', 'reset', 'stash', 'cherry-pick', 'tag',
-  'annotated-tag', 'capstone',
-]
-/** Levels that were removed, and the level that replaced each one. */
-export const RENAMED_LEVELS: Record<string, string> = { capstone: 'review-5' }
-
 // re-exported so level authors can import everything they need from one place
 export { changedFiles, ranGit }

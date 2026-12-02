@@ -16,7 +16,7 @@ interface Props {
 export default function Instructions({ level, index, total, goalState, done, onContinue, getHint }: Props) {
   const last = index >= total - 1
   const unit = units[level.unit]
-  const inUnit = levels.filter(l => l.unit === level.unit)
+  const inUnit = levels.filter(l => l.unit === level.unit && !l.review) // lessons only: the review is counted apart
   const pos = inUnit.findIndex(l => l.id === level.id)
   const unitEnd = !last && levels[index + 1]?.unit !== level.unit
   const next = units[level.unit + 1]
@@ -69,7 +69,10 @@ export default function Instructions({ level, index, total, goalState, done, onC
                     <span className="step-num">{state === 'done' ? '✓' : i + 1}</span>
                     <span className="step-label">{g.label}</span>
                     {state === 'current' && g.hint && (
-                      <button className="btn secondary step-hint-btn" onClick={askHint}>💡 {hint?.goal === i ? 'More help' : 'Hint'}</button>
+                      <button className="btn secondary step-hint-btn" onClick={askHint}
+                        title={hint?.step === 2 ? 'Hints follow what you\'ve done so far: check again after you try something' : undefined}>
+                        💡 {hint?.goal !== i ? 'Hint' : hint.step === 1 ? 'More help' : 'Check again'}
+                      </button>
                     )}
                   </div>
                   {hint?.goal === i && state === 'current' && <p className="hint-text">{hint.hint.text}</p>}

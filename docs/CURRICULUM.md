@@ -6,7 +6,7 @@ Everything runs locally on isomorphic-git (v1.42). Remotes (clone/push/pull) are
 can only reach a remote over HTTP, which would need a server.
 
 Lessons are defined in `src/content/levels.ts` (the `units` array) with their text in `src/content/levels/NN-*.md`.
-Reviews are in `src/content/reviews.ts`. Progress is saved by level id, so levels can be added anywhere, but an id must never change.
+Reviews are in `src/content/reviews.ts`. Progress is saved by level id, so levels can be added anywhere.
 
 | Unit | Levels | Teaches | Review |
 |------|--------|---------|--------|
