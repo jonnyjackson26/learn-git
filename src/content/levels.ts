@@ -143,7 +143,10 @@ const MENU = 'THE BRICK OVEN MENU\n\nPIZZA\nMargherita ........ $14\nPepperoni .
 const HOURS = 'HOURS\n\nMonday - Thursday: 11 AM - 9 PM\nFriday - Saturday: 11 AM - 10 PM\nSunday: 12 PM - 8 PM\n'
 const HOURS_FIXED = HOURS.replace('Sunday: 12 PM - 8 PM', 'Sunday: 12 PM - 6 PM')
 const LOCATION = 'LOCATION\n\n123 Main Street\nProvo, Utah\n\nParking is available behind\nthe restaurant.\n'
-const LOCATION_DELIVERY = LOCATION + '\nWe now deliver!\n'
+// one changed line, two removed lines, one added line, so the diff shows all three kinds
+const LOCATION_DELIVERY = LOCATION
+  .replace('Provo, Utah', 'Provo, UT 84601')
+  .replace('Parking is available behind\nthe restaurant.\n', 'We now deliver!\n')
 const MENU_TYPO = MENU.replace('Margherita ........ $14', 'Margherita ........ $1400')
 const SECRET = 'THE SECRET INGREDIENT\n\nA pinch of love.\n(And a lot of garlic.)\n\nDo not let this leave the kitchen.\n'
 

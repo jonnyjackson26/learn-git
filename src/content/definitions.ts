@@ -81,7 +81,7 @@ export const terms: Term[] = [
   { id: 'working-directory', term: 'Working directory', category: 'concept',
     def: 'Your project’s files as they are right now on your computer, including edits you haven’t staged or committed.' },
   { id: 'diff', term: 'Diff', category: 'concept',
-    def: 'Shows exactly what changed between two versions of a file. Lines starting with `-` (red) were removed, and lines starting with `+` (green) were added.' },
+    def: 'Shows exactly what changed between two versions of a file. Lines starting with `-` (red) were removed, and lines starting with `+` (green) were added. A changed line shows up as both: the old version in red, then the new version in green. The `diff --git`, `---` and `+++` lines at the top are a header naming the file being compared (`a/` is the old version, `b/` is the new one), not changes.' },
   { id: 'gitignore', term: '.gitignore', category: 'concept',
     def: 'A file listing paths git should ignore. Ignored files never show up as untracked, and `git add .` skips them. Useful for secrets and files you don’t want in history.' },
   { id: 'branch', term: 'Branch', category: 'concept',

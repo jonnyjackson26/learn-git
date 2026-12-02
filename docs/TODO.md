@@ -68,14 +68,9 @@ typed git restore menu.txt in the mesgae pane in source control
 git restoring doesnt make the margahreita go back to 14, its still 1400. bug.
 
 
-the note about delivery is not clear enough. we need to both remove lines and change and add.
 
 
-lines starting with + were added and - were removed. he thinks at the top lines saying file names were added/removed.
-define colors.
 
-
-this is not built for mac
 
 the .gitignore icon is weird in explorer
 
@@ -90,31 +85,10 @@ doesnt save the .gitignore file
 
 
 
-----
-
-
-add a unit review after every unit. like you only ever create a repository once. you shuld have to do it again at the end of the unit - dont give them commands to run. have a "hint option" that knows that, if you havent created a git repo yet, the hint is "you need to create a repo". 
-options for projects (cabelas gun show, restaurant)
-
+long term:
+SEO
 maybe a floating help button at the bottom left (ai??)
-
-idk if action is require,d but i can explain how the IDE is setup like source control panel is moved, etc
-
-
-
-
----
-
-MONEY:
-have evrything past unit 2 be paywalled
-
-or have help/ai be in a pro plan
-
-donations
-
-
----
-
+forum to ask questions
 make it mobile friendly.
 analytics
 A real README. Right now it's two lines. It needs a GIF of the app in use above the fold, the live link, a one-line pitch, a feature list and "how it works" (isomorphic-git and lightning-fs). Your npm run demos script can record the GIF.
