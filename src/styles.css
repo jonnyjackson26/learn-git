@@ -273,6 +273,16 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .page a.term { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; cursor: pointer; }
 .page a.term:hover { color: var(--accent); }
 .term-icon { display: inline-block; margin-left: 3px; vertical-align: -1px; color: var(--accent); }
+.term-pop { position: fixed; z-index: 300; width: 320px; max-width: calc(100vw - 16px); padding: 10px 12px 8px; background: var(--menu); color: var(--fg);
+  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.4); font-size: 13px; line-height: 1.5; }
+.term-pop.pinned { border-color: var(--accent); }
+.term-pop-title { display: block; margin-bottom: 4px; }
+.term-pop p { margin: 0; }
+.term-pop code { background: var(--input); padding: 1px 4px; border-radius: 3px; font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+.term-pop-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.term-pop-hint { color: var(--fgMuted); font-style: italic; }
+.term-pop-foot a { color: var(--accent); text-decoration: none; }
+.term-pop-foot a:hover { text-decoration: underline; }
 
 /* Definitions tab */
 .defs h1 { margin-top: 20px; }

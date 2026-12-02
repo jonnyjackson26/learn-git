@@ -1,23 +1,26 @@
 // Records the demo clips in scripts/demos/*.mjs to src/content/demos/NAME.mp4.
 //   npm run demos              -> record every demo
 //   npm run demos init-button  -> record only the named demo(s)
+//   npm run promo [names]      -> record the marketing videos in scripts/promo/*.mjs to promo/ (1080p, gitignored)
 // Needs ffmpeg on PATH. First time only: npx playwright install chromium
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Director, FPS, VIEWPORT } from './demos/lib.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const demosDir = join(root, 'scripts', 'demos')
-const outDir = join(root, 'src', 'content', 'demos')
-const OUT_W = 960, OUT_H = 540
+const promo = process.argv.includes('--promo')
+const demosDir = join(root, 'scripts', promo ? 'promo' : 'demos')
+const outDir = promo ? join(root, 'promo') : join(root, 'src', 'content', 'demos')
+const [OUT_W, OUT_H] = promo ? [1920, 1080] : [960, 540]
+mkdirSync(outDir, { recursive: true })
 
-const all = readdirSync(demosDir).filter(f => f.endsWith('.mjs') && f !== 'lib.mjs').map(f => f.slice(0, -4))
-const wanted = process.argv.slice(2)
+const all = readdirSync(demosDir).filter(f => f.endsWith('.mjs') && f !== 'lib.mjs' && !f.startsWith('_')).map(f => f.slice(0, -4))
+const wanted = process.argv.slice(2).filter(a => a !== '--promo')
 const unknown = wanted.filter(n => !all.includes(n))
 if (unknown.length) {
   console.error(`Unknown demo(s): ${unknown.join(', ')}\nAvailable: ${all.join(', ')}`)
@@ -58,6 +61,14 @@ try {
       ], { stdio: ['ignore', 'inherit', 'inherit'] })
       if (r.status !== 0) throw new Error('ffmpeg failed')
       console.log(`-> ${out}`)
+      if (promo && d.gif) { // a small looping GIF too, e.g. for the README
+        const gif = join(outDir, `${name}.gif`)
+        const g = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', out, '-vf',
+          'fps=12,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', gif],
+          { stdio: ['ignore', 'inherit', 'inherit'] })
+        if (g.status !== 0) throw new Error('gif failed')
+        console.log(`   -> ${gif}`)
+      }
     } catch (e) {
       failed = true
       console.log('FAILED')

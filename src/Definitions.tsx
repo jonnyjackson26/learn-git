@@ -6,7 +6,7 @@ interface Props {
   /** term to scroll to and highlight; `n` changes on every click so the same term can be re-focused */
   focus: { id: string; n: number } | null
   onShowMe: (t: Term) => void
-  /** set when opened from a lesson's term link: shows a "Back to lesson" button */
+  /** set when opened from a lesson term's popover: shows a "Back to lesson" button */
   onBack?: () => void
 }
 

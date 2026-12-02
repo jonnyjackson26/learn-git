@@ -10,6 +10,8 @@ Good news: since the typo was never staged or committed, git can just throw it a
 git restore menu.txt
 ```
 
+You can also do this in the **Source Control** panel: hover `menu.txt` and click the **Discard Changes** arrow (↶). It does the same thing as `git restore`.
+
 {{demo restore-terminal | Run `git restore menu.txt`}}
 {{demo discard-button | Or hover the file and click Discard Changes}}
 

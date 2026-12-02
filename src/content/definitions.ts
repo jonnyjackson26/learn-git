@@ -6,7 +6,9 @@ import { levels } from './levels'
  *  - Link a term from a level's markdown with  [any text](term:ID)  where ID is the entry's `id`.
  *    Link each term only once in the whole course: at its first mention.
  *  - `def` is markdown (inline only): `code`, **bold**, *italic*.
- *  - `spotlight` (IDE parts) adds a "Show me" button that highlights those elements like the tour.
+ *  - In a lesson, hovering a term link shows its definition; clicking a non-IDE term pins that popover open.
+ *  - `spotlight` (IDE parts) adds a "Show me" button that highlights those elements like the tour, and makes
+ *    clicking the term in a lesson highlight them too (those links get a crosshair icon instead of a book).
  *  In development, the console warns about terms that are never linked, linked twice, or unknown.
  */
 
@@ -39,7 +41,7 @@ export const terms: Term[] = [
   { id: 'explorer', term: 'Explorer', category: 'ide', spotlight: ['.pane-files'],
     def: 'The list of your project’s files and folders at the top of the left sidebar. Click a file to open it, or right-click for New File, Rename and Delete.' },
   { id: 'graph', term: 'Graph', category: 'ide', spotlight: ['.pane-graph'],
-    def: 'A picture of your commit history at the bottom of the left sidebar. Each dot is a commit, and labels show where branches and tags point. It appears once you have a repository.' },
+    def: 'A picture of your commit history at the bottom of the left sidebar. Each dot is a commit, and labels show where branches and tags point. It stays empty until your first commit.' },
   { id: 'editor', term: 'Editor', category: 'ide', spotlight: ['.tabs', '.crumbs', '.editor-area'],
     def: 'The large area in the middle where an open file’s contents appear, and where you type to change them.' },
   { id: 'tab', term: 'Tab', category: 'ide', spotlight: ['.tabs'],

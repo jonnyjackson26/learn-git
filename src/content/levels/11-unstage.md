@@ -8,6 +8,8 @@ Nobody outside the kitchen should ever see this file. Let's get it back out of s
 git restore --staged secret-ingredient.txt
 ```
 
+Or, in the **Source Control** panel, hover `secret-ingredient.txt` under **Staged Changes** and click **−** (Unstage).
+
 {{demo unstage-terminal | Run `git restore --staged secret-ingredient.txt`}}
 {{demo unstage-button | Or hover the staged file and click Unstage (−)}}
 

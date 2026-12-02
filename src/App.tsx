@@ -14,11 +14,11 @@ import { lfs } from './fs'
 import { Theme, applyCssTheme, themes } from './themes'
 import TerminalPanel from './TerminalPanel'
 import { GraphRow, loadGraph } from './graph'
-import { DEFINE_EVENT, Markdown, START_TOUR_EVENT } from './PageView'
+import { DEFINE_EVENT, Markdown, SHOW_ME_EVENT, START_TOUR_EVENT } from './PageView'
 import Tour from './Tour'
 import { TourStep } from './content/tour'
 import Definitions from './Definitions'
-import { Term } from './content/definitions'
+import { Term, terms } from './content/definitions'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
 import { Hint, levels, runGoalEvent, setupLevel, units } from './content/levels'
@@ -58,7 +58,7 @@ export default function App() {
   /** which pinned page shows when no file tab is active */
   const [page, setPage] = useState<'instructions' | 'definitions'>('instructions')
   const [defFocus, setDefFocus] = useState<{ id: string; n: number } | null>(null)
-  /** Definitions was opened from a term link in the lesson, so it offers a way back */
+  /** Definitions was opened from a lesson term's popover, so it offers a way back */
   const [fromLesson, setFromLesson] = useState(false)
   const [dirty, setDirty] = useState<Set<string>>(new Set())
   const [theme, setThemeState] = useState<Theme>(loadTheme)
@@ -295,6 +295,15 @@ export default function App() {
     return () => window.removeEventListener(DEFINE_EVENT, h)
   }, [])
   const showMe = (t: Term) => startTour([{ target: t.spotlight!, title: t.term, body: t.def.replace(/\*\*/g, '') }])
+  // clicking an IDE term in a lesson spotlights it in place
+  useEffect(() => {
+    const h = (e: Event) => {
+      const t = terms.find(x => x.id === (e as CustomEvent<string>).detail)
+      if (t?.spotlight) showMe(t)
+    }
+    window.addEventListener(SHOW_ME_EVENT, h)
+    return () => window.removeEventListener(SHOW_ME_EVENT, h)
+  }) // re-bind every render so startTour sees fresh state
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t)
@@ -803,16 +812,14 @@ export default function App() {
                 }} />
               <div className="sash-row" onMouseDown={dragPane('files')} />
               <Scm isRepo={repo} branch={branch} rows={rows} merging={merging} conflicts={conflicts} open={scmOpen} setOpen={o => changeUi(`${o ? 'Expand' : 'Collapse'} Source Control`, { scmOpen: o })}
-                style={!scmOpen ? { height: 'auto' } : repo && graphOpen ? { height: scmH } : { flex: '1 1 0' }}
+                style={!scmOpen ? { height: 'auto' } : graphOpen ? { height: scmH } : { flex: '1 1 0' }}
                 onInit={scmInit}
                 onStage={f => gitDo(`Stage ${fileList(f)}`, () => stagePaths(f))()} onUnstage={f => gitDo(`Unstage ${fileList(f)}`, () => unstagePaths(f))()}
                 onDiscard={f => { if (window.confirm(`Discard changes to ${f.length} file(s)?`)) gitDo(`Discard changes to ${fileList(f)}`, () => discardPaths(f))() }}
                 onCommit={m => gitDo(`Commit "${m}"`, () => commitAll(m))()}
                 onOpen={r => userOpen(join(ROOT, r))} />
-              {repo && <>
-                <div className="sash-row" onMouseDown={dragPane('scm')} />
-                <GraphPane graph={graph} open={graphOpen} setOpen={o => changeUi(`${o ? 'Expand' : 'Collapse'} Graph`, { graphOpen: o })} style={graphOpen ? undefined : { flex: 'none', height: 'auto' }} />
-              </>}
+              <div className="sash-row" onMouseDown={dragPane('scm')} />
+              <GraphPane graph={graph} isRepo={repo} open={graphOpen} setOpen={o => changeUi(`${o ? 'Expand' : 'Collapse'} Graph`, { graphOpen: o })} style={graphOpen ? undefined : { flex: 'none', height: 'auto' }} />
             </div>
             <div className="sash v" onMouseDown={drag('side')} />
           </>
@@ -944,8 +951,7 @@ export default function App() {
       {resetting && <div className="modal-backdrop"><div className="modal"><div className="modal-body"><p className="confirm-text">Resetting…</p></div></div></div>}
       {quick && <QuickInput q={quick} close={cancelled => { if (cancelled) quick.onCancel?.(); setQuick(null) }} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} close={() => setMenu(null)} />}
-      {touring && <Tour onClose={endTour} steps={touring.steps}
-        onEmpty={touring.steps ? () => say(`${touring.steps![0].title} isn't on screen yet. It appears once you create a repository.`) : undefined} />}
+      {touring && <Tour onClose={endTour} steps={touring.steps} />}
       <input ref={fileInput} type="file" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />
     </div>
   )

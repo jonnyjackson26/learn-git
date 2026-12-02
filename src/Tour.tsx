@@ -58,13 +58,12 @@ const fmt = (s: string) => s.split('`').map((p, k) => (k % 2 ? <code key={k}>{p}
 
 interface Props {
   onClose: () => void
-  /** stops to show instead of the full IDE tour (one stop = a single "Show me" spotlight) */
+  /** stops to show instead of the full IDE tour (one stop = a single "Show me" spotlight).
+   *  Unlike the full tour, these are shown even when their target isn't on screen: the card sits mid-screen. */
   steps?: TourStep[]
-  /** called instead of just closing when none of the stops are on screen */
-  onEmpty?: () => void
 }
 
-export default function Tour({ onClose, steps: only, onEmpty }: Props) {
+export default function Tour({ onClose, steps: only }: Props) {
   const [steps, setSteps] = useState<TourStep[] | null>(null)
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<Rect | null>(null)
@@ -77,8 +76,8 @@ export default function Tour({ onClose, steps: only, onEmpty }: Props) {
   useEffect(() => {
     let id = requestAnimationFrame(() => {
       id = requestAnimationFrame(() => {
-        const found = (only ?? tourSteps).filter(s => measure(s))
-        if (found.length) setSteps(found); else { onEmpty?.(); onClose() }
+        const found = only ?? tourSteps.filter(s => measure(s))
+        if (found.length) setSteps(found); else onClose()
       })
     })
     ;(document.activeElement as HTMLElement | null)?.blur?.()
@@ -98,8 +97,11 @@ export default function Tour({ onClose, steps: only, onEmpty }: Props) {
 
   useLayoutEffect(() => {
     const c = cardRef.current
-    if (rect && c) setPos(place(rect, c.offsetWidth, c.offsetHeight))
-  }, [rect, i])
+    if (!c) return
+    if (rect) setPos(place(rect, c.offsetWidth, c.offsetHeight))
+    else setPos({ side: 'inside', arrow: 0, // nothing to point at: center the card
+      top: (window.innerHeight - c.offsetHeight) / 2, left: (window.innerWidth - c.offsetWidth) / 2 })
+  }, [rect, i, steps])
 
   // turn on gliding only after the card is first placed, so it doesn't fly in from the corner
   useEffect(() => {

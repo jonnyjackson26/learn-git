@@ -25,3 +25,7 @@ Stage and commit the update:
 git add hours.txt
 git commit -m "update sunday hours"
 ```
+
+Run these in the terminal, or in the **Source Control** panel hover `hours.txt` and click **+**, then type a message and click **Commit**.
+
+{{demo stage-commit-button | Hover the file, click +, type a message and click Commit}}

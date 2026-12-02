@@ -76,7 +76,7 @@ export function Explorer(props: {
 const LANE_COLORS = ['#4fc1ff', '#e2c08d', '#c586c0', '#73c991', '#f14c4c', '#ce9178', '#9cdcfe']
 const LW = 12, RH = 22
 
-export function GraphPane({ graph, open, setOpen, style }: { graph: GraphRow[]; open: boolean; setOpen: (o: boolean) => void; style?: React.CSSProperties }) {
+export function GraphPane({ graph, isRepo, open, setOpen, style }: { graph: GraphRow[]; isRepo: boolean; open: boolean; setOpen: (o: boolean) => void; style?: React.CSSProperties }) {
   const lanes = graph.reduce((m, r) => Math.max(m, r.before.length, r.after.length, r.lane + 1), 1)
   const w = lanes * LW + 8
   const x = (l: number) => 10 + l * LW
@@ -85,7 +85,7 @@ export function GraphPane({ graph, open, setOpen, style }: { graph: GraphRow[]; 
   return (
     <div className="pane pane-graph" style={style}>
       <div className="side-section scm-head" onClick={() => setOpen(!open)}>
-        <ChevronIcon open={open} /><b>GRAPH</b><span className="badge">{graph.length}</span>
+        <ChevronIcon open={open} /><b>GRAPH</b>{isRepo && <span className="badge">{graph.length}</span>}
       </div>
       {open && graph.map(r => (
         <div key={r.oid} className="graph-row"
@@ -109,7 +109,7 @@ ${r.message}`}>
             : <span key={n} className={'ref-pill' + (r.isHead ? ' head' : '')}>{n}</span>)}
         </div>
       ))}
-      {open && graph.length === 0 && <div className="empty-note">No commits yet.</div>}
+      {open && isRepo && graph.length === 0 && <div className="empty-note">No commits yet.</div>}
     </div>
   )
 }

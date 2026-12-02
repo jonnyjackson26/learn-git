@@ -21,3 +21,5 @@ Finally, commit the `.gitignore` file itself, so this rule sticks around for goo
 git add .gitignore
 git commit -m "ignore the secret ingredient"
 ```
+
+Or hover `.gitignore` in the **Source Control** panel, click **+**, type the message and click **Commit**.

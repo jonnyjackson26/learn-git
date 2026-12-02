@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "demos": "node scripts/record-demos.mjs"
+    "demos": "node scripts/record-demos.mjs",
+    "promo": "node scripts/record-demos.mjs --promo"
   },
   "dependencies": {
     "@isomorphic-git/lightning-fs": "^4.6.0",

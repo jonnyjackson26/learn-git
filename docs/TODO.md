@@ -57,13 +57,13 @@ i tell him to change sundays hours. i dont have the word "from" before the origo
 
 not clear about saving. 
 
-you only get told or options to do things in the UI in the first fwe levels. after that, I complteyl forget about the UI and only do terminal isntructions
+UI for units 3-5: branch picker on the status bar (create + switch), diff view when you click a changed file in Source Control, and merge / stash / revert / reset. Then teach them in those levels like unit 2 does.
 
 in level 4 or 7 - margarehtia is not spelled right
 
 typed git restore menu.txt in the mesgae pane in source control
 
-and undo an unwanted edit page doesnt have UI instructions, only terminal
+
 
 git restoring doesnt make the margahreita go back to 14, its still 1400. bug.
 
@@ -74,8 +74,6 @@ the note about delivery is not clear enough. we need to both remove lines and ch
 lines starting with + were added and - were removed. he thinks at the top lines saying file names were added/removed.
 define colors.
 
-in the gitingore lesson, he tris typing gitignore in the terminal
-doesnt kow what "explorer" is. or "root" is
 
 this is not built for mac
 
@@ -99,7 +97,6 @@ add a unit review after every unit. like you only ever create a repository once.
 options for projects (cabelas gun show, restaurant)
 
 maybe a floating help button at the bottom left (ai??)
-or type "tour" or "help" in terminal at any point
 
 idk if action is require,d but i can explain how the IDE is setup like source control panel is moved, etc
 
@@ -114,3 +111,18 @@ have evrything past unit 2 be paywalled
 or have help/ai be in a pro plan
 
 donations
+
+
+---
+
+make it mobile friendly.
+analytics
+A real README. Right now it's two lines. It needs a GIF of the app in use above the fold, the live link, a one-line pitch, a feature list and "how it works" (isomorphic-git and lightning-fs). Your npm run demos script can record the GIF.
+Check the history before going public. Once the repo is public, every past commit is visible too. Check it for secrets, .env files and personal notes.
+Third-party notices. This is already in your TODO.md. Do it before you share dist/ widely.
+Link previews. Add Open Graph meta tags and a 1200×630 social image. LinkedIn, Slack, Discord and X all show a preview card, and a link without one looks broken.
+Link github in the top by help and reset.
+Shareable completion card: "I finished Unit 2 of Learn Git 🎉" with a link, made for LinkedIn. Students love posting these.
+Links to a level: so teachers and Redditors can send people straight to the level that answers a question.
+"Star on GitHub" button: helps the repo trend.
+"Good first issue" labels: contributors become promoters.

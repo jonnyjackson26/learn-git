@@ -1,7 +1,8 @@
 /**
  * Stops for the IDE tour (started from the Welcome level, the Help dialog, or View > Take IDE Tour).
  * `target` is one or more CSS selectors; the highlight covers all matching elements together.
- * A stop whose target isn't on screen when the tour starts is skipped (e.g. the Graph before `git init`).
+ * A stop whose target isn't on screen when the tour starts is skipped. A single "Show me" stop whose target
+ * is missing still shows its card, in the middle of the screen.
  */
 export interface TourStep {
   target: string[]
