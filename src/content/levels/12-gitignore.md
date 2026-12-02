@@ -10,7 +10,9 @@ Create a file named `.gitignore` in the [root](term:root) of the project (right-
 secret-ingredient.txt
 ```
 
-Save it, then check Source Control: `secret-ingredient.txt` is gone from the list. Git is now deliberately ignoring it.
+Make sure to save it.
+
+Then check Source Control: `secret-ingredient.txt` no longer shows up under **Changes**. Git is now deliberately ignoring it.
 
 {{demo gitignore-create | Right-click the Explorer → New File, name it `.gitignore`, add the line and save}}
 

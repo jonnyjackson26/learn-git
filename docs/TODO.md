@@ -12,38 +12,8 @@ Or use generate-license-file. Either one reads node_modules and writes a text fi
 
 
 
-
-
-
-
-his first commit was differenta named and when he went to then etx level it switched to "first commit". he says he thought that was aglitch or smtnh, maybe make it so you cant contniue until the message matches what will be in next level
-
-
-
-i say in level 6 "graph section" in source control panel, but its not even in it.
-
-make it s owhen i say cource control panel or graph panel or seomthing, you can click on thr words and that secton highigiths
-
-doesnt know why we have main "is there secondarys"
-
-it says "safely stored in repo" in level 6, he doesnt know "where" its stored
-
-the terminal is too small when he types git log. he doesnt know u can scroll up
-
-he was hung up on "one line per commit" in --oneline
-
-
-in the 3 step workflow, it says "running git add moves file here" - hes doing these a steps. like typed "git add" and enter.
-and "git commit" and enter. i should say "when you ran..."
-he thought that bc those were in ``, thats suposeed to be something he shoudld do
-
-after "3 ste pworkflow", he comit menu.txt and notices hours.txt and locations.txt are untracked in the changes section but hes like "but i didnt change anything"
-
 make it so you cant copy/paste things int oterminal so they have to type it outto learn it lol
 
-i have "git add ." in its own line but it should be inline for better readability
-
-. means "everything here" - wheres "here"
 
 its eas yt oaccidentl stage a file you didnt mean - he asks "why wouldnt i want to stage all my files". maybe consider having a secret recipe.
 
@@ -52,21 +22,12 @@ he also staged in level 2 of unit 2 before the instructons told him to. thats re
 when it says stage and commit both files, this is the first time he sees two commands, and doesnt know that you need to do one after the other. and like press enter halfway thru
 
 
-
-i tell him to change sundays hours. i dont have the word "from" before the origonal. 
-
-not clear about saving. 
-
 UI for units 3-5: branch picker on the status bar (create + switch), diff view when you click a changed file in Source Control, and merge / stash / revert / reset. Then teach them in those levels like unit 2 does.
 
 
 the .gitignore icon is weird in explorer
 
 too wordy and confusing "add for each file add the path within" in gitignore
-
-doesnt save the .gitignore file
-
-"secret ingredient is gone from the list" but he sees it in the explorer. confusing
 
 
 

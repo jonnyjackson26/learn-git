@@ -5,8 +5,8 @@ Your files move through three places in git.
 {{WORKFLOW_IMAGE}}
 
 1. **[Working directory](term:working-directory)**: the files in your project folder, where you create and edit things. New files show up here as **U** (untracked), and edited files as **M** ([modified](term:modified)).
-2. **Staging area**: a waiting room for the changes you've chosen to include in your next commit. Running `git add` moves a file here.
-3. **Repository**: the permanent history stored in the `.git` folder. Running `git commit` saves everything in the staging area as a new commit.
+2. **Staging area**: a waiting room for the changes you've chosen to include in your next commit. When you run `git add` on a file, it's moved here.
+3. **Repository**: the permanent history stored in the `.git` folder. When you run `git commit`, everything in the staging area is saved here.
 
 This is why there are two steps to save your work: you first choose *what* goes in (`git add`), then you save it (`git commit`).
 

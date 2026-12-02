@@ -16,4 +16,4 @@ Try it:
 git log
 ```
 
-For a compact view with one line per commit, try `git log --oneline`.
+For a more compact view, try `git log --oneline`.
