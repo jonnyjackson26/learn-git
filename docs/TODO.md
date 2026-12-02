@@ -12,16 +12,6 @@ Or use generate-license-file. Either one reads node_modules and writes a text fi
 
 
 
-make it so you cant copy/paste things int oterminal so they have to type it outto learn it lol
-
-
-its eas yt oaccidentl stage a file you didnt mean - he asks "why wouldnt i want to stage all my files". maybe consider having a secret recipe.
-
-he also staged in level 2 of unit 2 before the instructons told him to. thats redudant i have it twice.
-
-when it says stage and commit both files, this is the first time he sees two commands, and doesnt know that you need to do one after the other. and like press enter halfway thru
-
-
 UI for units 3-5: branch picker on the status bar (create + switch), diff view when you click a changed file in Source Control, and merge / stash / revert / reset. Then teach them in those levels like unit 2 does.
 
 
