@@ -56,8 +56,9 @@ const l6 = l6raw.replace(
  *  terminal commands typed during this level; `ranGit(now, 'status')` checks for one.
  *  Progress is saved by level id, so levels can go anywhere, but never change an existing id.
  *
- *  UNIT REVIEWS: set `review` to a list of themes (see ReviewTheme). The student picks one, and it
- *  supplies the story, goals and setup. Give every review goal a `hint` (plain words, no commands).
+ *  UNIT REVIEWS: the last level of a unit, with `review: true`. Its goals are numbered steps, each one
+ *  action named with the Git term the lessons taught ("Stage vendors.txt"), never the command.
+ *  Give every step a `hint` (what's missing, in plain words) and the lesson that taught it.
  *
  *  DEMO VIDEOS: a line `{{demo NAME | Caption}}` in a level's markdown shows the looping clip
  *  ./demos/NAME.mp4. Consecutive demo lines sit side by side. Clips are recorded by scripts in
@@ -84,21 +85,8 @@ export interface Hint {
 export interface Goal {
   label: string
   test: (now: Snapshot, start: Snapshot) => boolean
-  /** review levels: shown by the Hint button while this is the first unmet goal */
+  /** review levels: shown by the Hint button while this is the current step (the first one not done) */
   hint?: Hint | ((now: Snapshot, start: Snapshot) => Hint)
-}
-
-/** One project a review can be played as. Same git tasks, different files and story. */
-export interface ReviewTheme {
-  id: string
-  /** made-up business name, shown on the picker card and as the page heading */
-  name: string
-  /** one line for the picker card */
-  blurb: string
-  /** the scenario, in markdown, without a heading */
-  story: string
-  goals: Goal[]
-  setup: (t: SetupTools) => Promise<void>
 }
 
 export interface LevelDef {
@@ -107,8 +95,8 @@ export interface LevelDef {
   body: string
   goals: Goal[]
   setup: (t: SetupTools) => Promise<void>
-  /** a unit review: the student picks one of these themes, which supplies the story, goals and setup */
-  review?: ReviewTheme[]
+  /** a unit review: goals show as numbered steps with a Hint button, and no commands are given */
+  review?: boolean
 }
 
 export interface Level extends LevelDef {
@@ -253,29 +241,12 @@ const unit3Done = async (t: SetupTools) => {
 }
 
 // ---------- unit reviews ----------
-// A review re-tests a unit without giving commands. Goals say what should be true, and each has a
-// plain-words hint for the Hint button. File and branch names are exact; messages and contents are free.
-
-/** Hints shared by the "track the folder, commit a file, check the history" goals. */
-const repoHint: Hint = { text: "Git isn't tracking this folder yet. You need to create a repository first.", lesson: 'init' }
-const commitHint = (file: string) => (n: Snapshot): Hint =>
-  n.staged.includes(file)
-    ? { text: `${file} is in the staging area. Now save it as a commit.`, lesson: 'commit' }
-    : { text: `Git only commits what's in the staging area, and ${file} isn't there yet.`, lesson: 'stage' }
-const logHint: Hint = { text: "Your commit is saved. Now look at the project's history and find it in the list.", lesson: 'log' }
-
-const unit1Review = (file: string) => [
-  { label: 'The folder is tracked by Git', test: (n: Snapshot) => n.isRepo, hint: repoHint },
-  { label: `${file} is saved in a commit`, test: (n: Snapshot) => n.committed.includes(file), hint: commitHint(file) },
-  { label: 'You checked the history', test: (n: Snapshot) => n.committed.includes(file) && ranGit(n, 'log'), hint: logHint },
-]
+// Each review has its own made-up business. Steps name the action with the lesson's Git term, but
+// never the command. File and branch names are exact; commit messages and file contents are free.
 
 const EXPO_README = 'RIDGELINE OUTDOOR EXPO\n\nThree days of hunting, fishing and camping gear\nat the county fairgrounds.\n'
 const EXPO_VENDORS = 'VENDORS\n\nBooth 1   Timberline Knives\nBooth 2   Cedar Creek Fly Shop\nBooth 3   Northfork Optics\nBooth 4   High Plains Camp Supply\n'
 const EXPO_SCHEDULE = 'SCHEDULE\n\nFriday ..... 12 PM - 8 PM\nSaturday ... 9 AM - 8 PM\nSunday ..... 10 AM - 4 PM\n'
-const TACO_README = "ROSA'S TACO TRUCK\n\nStreet tacos, burritos and aguas frescas.\n"
-const TACO_MENU = 'MENU\n\nCarne Asada Taco ...... $3\nAl Pastor Taco ........ $3\nChicken Burrito ....... $10\nHorchata .............. $4\n'
-const TACO_HOURS = 'HOURS\n\nTuesday - Saturday: 11 AM - 9 PM\nClosed Sunday and Monday\n'
 
 const noMarkers = (s: string | undefined) => !!s && !/^(<{7}|={7}|>{7})/m.test(s)
 const ranMatch = (n: Snapshot, re: RegExp) => n.commands.some(c => re.test(c.trim()))
@@ -315,30 +286,33 @@ export const units: Unit[] = [
         goals: [{ label: 'Run git log in the terminal', test: n => ranGit(n, 'log') }],
       },
       {
-        id: 'review-1', title: 'Unit 1 review',
-        body: '# Unit 1 review\n\nTime to try it on your own. There are no commands to copy this time, only a job to do. Stuck? Use the **Hint** button.\n\nPick a project:',
-        setup: async () => { /* empty until a theme is picked */ },
-        goals: [],
-        review: [
+        id: 'review-1', title: 'Unit 1 review', review: true,
+        body: "# Unit 1 review: Ridgeline Outdoor Expo\n\nThe expo's vendor list keeps getting overwritten, and nobody can get the old version back. Use Git to save a copy of `vendors.txt` that can't be lost.\n\nNo commands are given this time. You've learned them all. Stuck on a step? Press **Hint**.",
+        setup: async t => {
+          await t.write('README.md', EXPO_README)
+          await t.write('vendors.txt', EXPO_VENDORS)
+          await t.write('schedule.txt', EXPO_SCHEDULE)
+        },
+        goals: [
           {
-            id: 'expo', name: 'Ridgeline Outdoor Expo', blurb: 'Hunting, fishing and camping gear show',
-            story: "You're helping run the **Ridgeline Outdoor Expo**. The organizer keeps the vendor list in a plain folder, and last week someone overwrote it. Nobody could get the old version back.\n\nMake sure that can't happen again: have Git keep track of this folder, save the vendor list (`vendors.txt`) in a commit, and then check that it shows up in the history.",
-            goals: unit1Review('vendors.txt'),
-            setup: async t => {
-              await t.write('README.md', EXPO_README)
-              await t.write('vendors.txt', EXPO_VENDORS)
-              await t.write('schedule.txt', EXPO_SCHEDULE)
-            },
+            label: 'Create a Git repository in this folder',
+            test: n => n.isRepo,
+            hint: { text: "There's no repository in this folder yet, so Git can't save anything here. Create one first.", lesson: 'init' },
           },
           {
-            id: 'restaurant', name: "Rosa's Taco Truck", blurb: 'A food truck with a menu that keeps changing',
-            story: "Rosa runs a taco truck and changes her menu every few weeks. She keeps it in a folder on her laptop and wants every version saved.\n\nHave Git keep track of the folder, save the menu (`menu.txt`) in a commit, and then check that it shows up in the history.",
-            goals: unit1Review('menu.txt'),
-            setup: async t => {
-              await t.write('README.md', TACO_README)
-              await t.write('menu.txt', TACO_MENU)
-              await t.write('hours.txt', TACO_HOURS)
-            },
+            label: 'Stage vendors.txt',
+            test: n => n.staged.includes('vendors.txt') || n.committed.includes('vendors.txt'),
+            hint: { text: 'Git only commits files that are in the staging area, and vendors.txt is not there yet. Add it.', lesson: 'stage' },
+          },
+          {
+            label: 'Commit vendors.txt',
+            test: n => n.committed.includes('vendors.txt'),
+            hint: { text: 'vendors.txt is in the staging area. Now make a commit, with a message that says what you saved.', lesson: 'commit' },
+          },
+          {
+            label: 'View the commit history and find your commit',
+            test: n => n.committed.includes('vendors.txt') && ranGit(n, 'log'),
+            hint: { text: 'Your commit is saved. Now show the list of commits in this repository.', lesson: 'log' },
           },
         ],
       },
@@ -648,13 +622,6 @@ export const units: Unit[] = [
 
 /** every level in order, numbered from 0 */
 export const levels: Level[] = units.flatMap((u, unit) => u.levels.map(l => ({ ...l, body: renderDemos(l.body), unit })))
-
-/** A review level played as one theme: the theme supplies its story, goals and setup. */
-export function resolveLevel(level: Level, themeId: string | null): Level {
-  const theme = level.review?.find(t => t.id === themeId)
-  if (!theme) return level
-  return { ...level, body: `# ${level.title}: ${theme.name}\n\n${theme.story}`, goals: theme.goals, setup: theme.setup }
-}
 
 /** Level order from before progress was saved by id, used once to move an old saved level number to its id. */
 export const LEGACY_LEVEL_ORDER = [
