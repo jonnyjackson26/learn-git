@@ -35,6 +35,8 @@ export interface Snapshot {
   branchLogs: Record<string, string[]>
   /** path -> file contents on disk (excludes .git) */
   files: Record<string, string>
+  /** goal index -> how many commands had been typed when that goal's onPass event ran (set by the app) */
+  fired: Record<number, number>
   /** terminal commands typed during the current level (set by the app, not by takeSnapshot) */
   commands: string[]
 }
@@ -47,7 +49,7 @@ export async function takeSnapshot(): Promise<Snapshot> {
   const snap: Snapshot = {
     isRepo: false, branch: null, branches: [], head: null, commits: 0, merges: 0,
     staged: [], committed: [], unstaged: [], untracked: [], tags: [], tagged: {}, annotatedTags: [], detached: false,
-    merging: false, conflicts: [], stashes: 0, history: [], branchLogs: {}, files, commands: [],
+    merging: false, conflicts: [], stashes: 0, history: [], branchLogs: {}, files, commands: [], fired: {},
   }
   if (!(await isRepo())) return snap
   snap.isRepo = true

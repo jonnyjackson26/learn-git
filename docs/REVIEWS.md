@@ -15,43 +15,57 @@ A review level comes after each unit. It gives the student a scenario and tasks 
 | Layout | Two or three sentences of story, then numbered steps. Done steps turn green, the current step is highlighted with its Hint button, later steps are dimmed. |
 | Checking | File and branch names are exact (the steps name them). Commit messages and file contents can be anything. |
 
-## Review contents (draft, approved; Units 2–5 still need rewording into one-action steps)
+## Review contents
 
-**Unit 1: Ridgeline Outdoor Expo** (empty folder; built)
+All five are built, in `src/content/reviews.ts`. File and branch names below are exact.
+
+**Unit 1: Ridgeline Outdoor Expo** (empty folder)
 1. Create a Git repository in this folder
 2. Stage vendors.txt
 3. Commit vendors.txt
 4. View the commit history and find your commit
 
-**Unit 2** (empty folder, re-tests Unit 1)
-1. Start tracking the folder
-2. Keep a private file out of Git for good (`.gitignore`, never committed)
-3. Commit the other files
-4. Make a requested change to a file and commit it
-5. A scripted "accident" garbles a file. Undo it without committing (needs the new goal-triggered event)
+**Unit 2: Rosa's Taco Truck** (empty folder, re-tests Unit 1)
+1. Create a Git repository in this folder
+2. Add secret-salsa.txt to a .gitignore file and save it
+3. Commit .gitignore, README.md, menu.txt and hours.txt (but not secret-salsa.txt)
+4. In menu.txt, change the Chicken Burrito price from $10 to $11 and save
+5. Commit the new price. *Event: Rosa's nephew types over hours.txt.*
+6. View exactly which lines he changed (diff)
+7. Throw away his changes so hours.txt matches your last commit (restore)
 
-**Unit 3** (prebuilt)
-1. Branch, add a file, commit, merge back (fast-forward)
-2. Merge a teammate's branch that has split off from main (merge commit)
-3. Merge a second teammate branch that conflicts. Resolve it and finish the merge
-4. Delete the merged branches
+**Unit 3: Cedar Valley Hawks** (prebuilt: main, practice-times, captain)
+1. Create a branch named tournament and switch to it
+2. On tournament, create a file named tournament.txt and commit it
+3. Switch back to main and merge tournament into it (fast-forward)
+4. Merge practice-times into main (merge commit)
+5. Merge captain into main (it will stop with a conflict)
+6. Fix roster.txt: keep one captain, delete the conflict marker lines, and save
+7. Stage roster.txt and commit the merge
+8. Delete the tournament, practice-times and captain branches
 
-**Unit 4** (prebuilt)
-1. Find which commit changed something (show / log)
-2. Fix the last commit's message and add a missing file to it (amend)
-3. Undo an old bad commit safely (revert)
-4. Set aside work in progress, commit an urgent fix, then bring the work back (stash)
-5. Throw away two junk test commits (reset)
+**Unit 4: The Gravel Road Ramblers** (prebuilt; setlist.txt has unfinished changes, poster.txt is untracked)
+1. Stash your unfinished changes to setlist.txt
+2. Put poster.txt into the last commit ("add festval date") without making a new commit
+3. Fix the last commit's message to "add festival date"
+4. Show the commit that raised the t-shirt price
+5. Undo the t-shirt price commit, but keep it in the history (revert). *Event: the drummer makes two "soundcheck" commits.*
+6. Delete the drummer's two "soundcheck" commits and soundcheck.txt completely (reset --hard)
+7. Bring your setlist.txt changes back from the stash
 
-**Unit 5 = final project** (prebuilt)
-1. Copy one fix from an unfinished branch onto main (cherry-pick)
-2. Branch, commit, and merge a feature, including a conflict
-3. Tag the release `v1.0` with an annotated tag
+**Unit 5, final project: Ridgeline Outdoor Expo, year two** (prebuilt: main, food-trucks, booth-swap). Replaced the old capstone; saved capstone progress opens this level.
+1. Copy only the "stay open later on Saturday" commit from food-trucks onto main (cherry-pick)
+2. Create a branch named parking and switch to it
+3. On parking, create a file named parking.txt and commit it
+4. Switch back to main and merge parking into it
+5. Merge booth-swap into main, fix the conflict in vendors.txt so booth 3 has one vendor, and commit the merge
+6. Delete the parking and booth-swap branches (keep food-trucks: it isn't finished)
+7. Tag the finished main as v1.0 with an annotated tag
 
-## Engineering work
+## How it works
 
-1. **Progress by level id.** Done. Progress is saved by level number now, so inserting reviews between units would shift every later level. Switch to ids, and migrate saved numbers to ids once.
-2. **Review level type.** A `review: true` flag on `LevelDef`, a `hint` on each goal, and a Skip button. Done for Unit 1.
-3. **Hint button.** Done.
-4. **Goal-triggered events.** Allow `onPass(t)` on a goal to change the workspace (for the Unit 2 accident).
-5. Remove the capstone (level 29 / Unit 6) once the Unit 5 review exists.
+- `review: true` on a level shows its goals as numbered steps with a Hint button and a Skip button.
+- `hint` on a goal: a `{ text, lesson }`, or a function of the workspace that returns one. The lesson link opens in place, so the review's workspace is kept.
+- `onPass` on a goal runs once, the first time it passes, and can change the workspace and return a message (shown as a toast and in the terminal). `Snapshot.fired[i]` is the command count when goal i's event ran, so a later step can require a command typed after it.
+- Progress is saved by level id (`lg.levelId`). Old saved level numbers are migrated through `LEGACY_LEVEL_ORDER`, and removed levels go to their replacement through `RENAMED_LEVELS`.
+- Mistakes that need a later unit's tools to undo (e.g. committing the secret file in Unit 2) get a hint to restart the review from the level menu.

@@ -1,10 +1,10 @@
-// Level 12: right-click the Explorer > New File > .gitignore, add secret-ingredient.txt, save,
+// Level 13: right-click the Explorer > New File > .gitignore, add secret-ingredient.txt, save,
 // and the secret file disappears from Source Control.
 import { Director, EXPLORER_CAMERA, SCM_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(12)
+  await d.openLevel(13)
 
   await d.hold(1.0)                          // full view
   await d.zoomTo(EXPLORER_CAMERA)            // the file list

@@ -21,7 +21,7 @@ import Definitions from './Definitions'
 import { Term } from './content/definitions'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
-import { Hint, LEGACY_LEVEL_ORDER, levels, setupLevel, units } from './content/levels'
+import { Hint, LEGACY_LEVEL_ORDER, RENAMED_LEVELS, levels, runGoalEvent, setupLevel, units } from './content/levels'
 import { Snapshot, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
@@ -99,6 +99,14 @@ export default function App() {
   const announced = useRef(false)
   const latchRef = useRef<boolean[]>((() => { try { return JSON.parse(localStorage.getItem('lg.latch') || '[]') } catch { return [] } })())
   const commandsRef = useRef<string[]>((() => { try { return JSON.parse(localStorage.getItem('lg.cmds') || '[]') } catch { return [] } })())
+  /** goal index -> command count when its onPass event ran (see Snapshot.fired) */
+  const firedRef = useRef<Record<number, number>>((() => { try { return JSON.parse(localStorage.getItem('lg.fired') || '{}') } catch { return {} } })())
+  /** goal events that are running right now */
+  const firingRef = useRef(new Set<number>())
+  const eventRunRef = useRef<Promise<void> | null>(null)
+  /** an event's message, printed in the terminal after the command that caused it */
+  const eventMsgRef = useRef<string | null>(null)
+  const refreshRef = useRef<() => Promise<void>>(async () => {})
 
   const saved = useRef(new Map<string, string>())
   const initial = useRef(new Map<string, string>())
@@ -296,6 +304,7 @@ export default function App() {
     if (!lvl || !start) return { done: false, states: [] as boolean[] }
     const now = await takeSnapshot()
     now.commands = commandsRef.current
+    now.fired = firedRef.current
     // a goal that has passed stays checked for the rest of the level
     const latch = latchRef.current
     let changed = false
@@ -306,6 +315,31 @@ export default function App() {
       return ok || !!latch[i]
     })
     if (changed) store('lg.latch', JSON.stringify(latch))
+    // a goal's onPass event runs once, the first time it passes (e.g. a teammate edits a file)
+    // Checks can overlap (one command can trigger two), so an event is marked as started right away and
+    // only recorded in `fired` once it has finished: goals that wait for it never see it half done.
+    const fire = lvl.goals.map((g, i) => i).filter(i => states[i] && lvl.goals[i].onPass && firedRef.current[i] === undefined && !firingRef.current.has(i))
+    if (fire.length) {
+      fire.forEach(i => firingRef.current.add(i))
+      eventRunRef.current = (async () => {
+        for (const i of fire) {
+          const at = commandsRef.current.length
+          let msg: string | void = undefined
+          try { msg = await runGoalEvent(lvl.goals[i]) } catch (e) { console.warn('goal event failed', e) }
+          firedRef.current = { ...firedRef.current, [i]: at }
+          firingRef.current.delete(i)
+          store('lg.fired', JSON.stringify(firedRef.current))
+          if (msg) { eventMsgRef.current = msg; say(msg) }
+        }
+        await (pfs as any).flush?.()
+      })()
+      await eventRunRef.current
+      eventRunRef.current = null
+      setTimeout(() => refreshRef.current(), 0) // show the event's changes and re-check
+    } else if (eventRunRef.current) {
+      // another check is running an event: wait for it, so the terminal can print its message right away
+      await eventRunRef.current
+    }
     const done = states.every(Boolean)
     doneRef.current = done
     setGoalState(states); setLevelDone(done)
@@ -344,6 +378,7 @@ export default function App() {
     if (gone.length) closeTabs(gone, true)
     await evaluate()
   }, []) // eslint-disable-line
+  refreshRef.current = refresh
 
   useEffect(() => {
     (async () => {
@@ -360,7 +395,11 @@ export default function App() {
         const savedId = localStorage.getItem('lg.levelId'), start = localStorage.getItem('lg.start')
         const done = JSON.parse(localStorage.getItem('lg.completed') || '[]') as string[]
         const savedIdx = levels.findIndex(l => l.id === savedId)
-        if (savedIdx >= 0 && start) {
+        const replacement = savedId ? levels.findIndex(l => l.id === RENAMED_LEVELS[savedId]) : -1
+        if (replacement >= 0) {
+          // the saved level was removed: start its replacement fresh (its workspace is different)
+          setCompleted(new Set(done)); await enterLevel(replacement, false); idx = replacement
+        } else if (savedIdx >= 0 && start) {
           idx = savedIdx; startRef.current = JSON.parse(start)
           levelIdxRef.current = idx; setLevelIdx(idx); setCompleted(new Set(done))
         }
@@ -436,6 +475,7 @@ export default function App() {
     levelIdxRef.current = i; announced.current = false; doneRef.current = false
     commandsRef.current = []; store('lg.cmds', '[]')
     latchRef.current = []; store('lg.latch', '[]')
+    firedRef.current = {}; store('lg.fired', '{}'); eventMsgRef.current = null
     setLevelIdx(i); setGoalState(lvl.goals.map(() => false)); setLevelDone(false)
     store('lg.levelId', lvl.id); store('lg.start', JSON.stringify(startRef.current))
     setActive(null); setPage('instructions'); setFromLesson(false)
@@ -457,6 +497,8 @@ export default function App() {
   }, [evaluate, enterLevel])
 
   const getHint = useCallback(() => {
+    const event = eventMsgRef.current
+    if (event) { eventMsgRef.current = null; return `\x1b[33m⚠ ${event}` }
     if (!doneRef.current || announced.current) return null
     announced.current = true
     return levelIdxRef.current >= levels.length - 1
@@ -476,6 +518,7 @@ export default function App() {
     if (!h) return null
     const now = await takeSnapshot()
     now.commands = commandsRef.current
+    now.fired = firedRef.current
     return { goal, hint: typeof h === 'function' ? h(now, start) : h }
   }, [evaluate]) // eslint-disable-line
 

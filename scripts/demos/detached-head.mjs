@@ -1,10 +1,10 @@
-// Level 21 stills: the Explorer + status bar on main, then after checking out the old
+// Level 24 stills: the Explorer + status bar on main, then after checking out the old
 // `add menu` commit (hours.txt and location.txt vanish, status bar says detached HEAD).
 import { Director } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(21)
+  await d.openLevel(24)
   const view = [{ x: 48, y: 30, w: 260, h: 184 }, { x: 0, y: 698, w: 260, h: 22 }]
   const branch = d.page.locator('.statusbar .sb-item').first()
 

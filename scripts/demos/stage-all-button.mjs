@@ -1,9 +1,9 @@
-// Level 7: hover the Changes header and click Stage All (+) to stage every file at once.
+// Level 8: hover the Changes header and click Stage All (+) to stage every file at once.
 import { Director, SCM_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(7)
+  await d.openLevel(8)
   const header = d.page.locator('.pane-scm .side-section').filter({ hasText: /^Changes/ })
   const stageAll = header.locator('button[title="Stage All"]')
 

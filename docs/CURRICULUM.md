@@ -1,20 +1,20 @@
 # Curriculum
 
-30 levels in 6 units, all set in The Brick Oven pizza restaurant. Each unit starts from where the previous one ended.
+34 levels in 5 units. The lessons are set in The Brick Oven pizza restaurant, and each unit starts from where the previous one ended.
+Each unit ends with a review: a different made-up business, numbered steps, no commands, and a Hint button (see `docs/REVIEWS.md`).
 Everything runs locally on isomorphic-git (v1.42). Remotes (clone/push/pull) are on hold, because isomorphic-git
 can only reach a remote over HTTP, which would need a server.
 
-Levels are defined in `src/content/levels.ts` (the `units` array) with their text in `src/content/levels/NN-*.md`.
-Progress is saved by level id, so levels can be added anywhere. A review level ends each unit (see `docs/REVIEWS.md`).
+Lessons are defined in `src/content/levels.ts` (the `units` array) with their text in `src/content/levels/NN-*.md`.
+Reviews are in `src/content/reviews.ts`. Progress is saved by level id, so levels can be added anywhere, but an id must never change.
 
-| Unit | Levels | Teaches |
-|------|--------|---------|
-| 1. Getting started | 0–5 | init, what a repo is, add, commit, log |
-| 2. The everyday workflow | 6–12 | the three-step workflow, staging several files, modified vs untracked, restore, diff / diff --staged, unstaging, .gitignore |
-| 3. Branching & merging | 13–19 | branches and HEAD, branch / switch / switch -c, committing on a branch, fast-forward merge, merge commit, branch -d / -D, merge conflicts (resolve, add, commit, merge --abort) |
-| 4. Undoing & time travel | 20–25 | show (hashes, HEAD~n, rev:file), detached HEAD, commit --amend, revert, reset --soft/--mixed/--hard, stash / stash pop |
-| 5. Cherry-pick & tags | 26–28 | cherry-pick, lightweight tags, annotated tags, tagging old commits, tag -d |
-| 6. Final project | 29 | open a second location: branch, commit, merge, a conflict, delete branches, annotated tag. No step-by-step commands |
+| Unit | Levels | Teaches | Review |
+|------|--------|---------|--------|
+| 1. Getting started | 0–6 | init, what a repo is, add, commit, log | Ridgeline Outdoor Expo: init, stage, commit, log |
+| 2. The everyday workflow | 7–14 | the three-step workflow, staging several files, modified vs untracked, restore, diff / diff --staged, unstaging, .gitignore | Rosa's Taco Truck: init, .gitignore, unstage, edit and commit, then a scripted bad edit to diff and restore |
+| 3. Branching & merging | 15–22 | branches and HEAD, branch / switch / switch -c, committing on a branch, fast-forward merge, merge commit, branch -d / -D, merge conflicts (resolve, add, commit, merge --abort) | Cedar Valley Hawks: branch, fast-forward, merge commit, conflict, delete branches |
+| 4. Undoing & time travel | 23–29 | show (hashes, HEAD~n, rev:file), detached HEAD, commit --amend, revert, reset --soft/--mixed/--hard, stash / stash pop | The Gravel Road Ramblers: stash, amend, show, revert, then scripted junk commits to reset, stash pop |
+| 5. Cherry-pick & tags | 30–33 | cherry-pick, lightweight tags, annotated tags, tagging old commits, tag -d | Final project, Ridgeline Outdoor Expo year two: cherry-pick, branch, merge, conflict, delete branches, annotated tag |
 
 ## Engine notes (`src/gitShell.ts`)
 

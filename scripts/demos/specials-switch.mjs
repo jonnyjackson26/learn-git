@@ -1,10 +1,10 @@
-// Level 15 stills: the Explorer on fall-specials (specials.txt there) vs on main (gone),
+// Level 17 stills: the Explorer on fall-specials (specials.txt there) vs on main (gone),
 // each with the status bar underneath so the current branch is visible.
 import { Director } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(15)
+  await d.openLevel(17)
   await d.runCommand('git add specials.txt')
   await d.runCommand('git commit -m "add fall specials"')
 

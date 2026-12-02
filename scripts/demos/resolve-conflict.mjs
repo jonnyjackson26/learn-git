@@ -1,10 +1,10 @@
-// Level 19: after `git merge price-update` conflicts, open menu.txt, keep the $16 line by deleting
+// Level 21: after `git merge price-update` conflicts, open menu.txt, keep the $16 line by deleting
 // the conflict markers and the $15 line, then save.
 import { Director, EXPLORER_CAMERA, EDITOR_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(19)
+  await d.openLevel(21)
   await d.runCommand('git merge price-update') // set up the conflict (not filmed)
   const file = d.page.locator('.pane-files .tree-row', { hasText: 'menu.txt' })
   const line = text => d.page.locator('.view-line').filter({ hasText: text })

@@ -1,9 +1,9 @@
-// Level 14 stills: the status bar's branch name before and after switching to fall-specials.
+// Level 16 stills: the status bar's branch name before and after switching to fall-specials.
 import { Director } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(14)
+  await d.openLevel(16)
   const statusBar = { x: 0, y: 698, w: 260, h: 22 }
   const branch = d.page.locator('.statusbar .sb-item').first()
 

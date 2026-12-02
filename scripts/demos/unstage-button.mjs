@@ -1,9 +1,9 @@
-// Level 11: hover the staged secret-ingredient.txt and click Unstage (-); it drops back to U.
+// Level 12: hover the staged secret-ingredient.txt and click Unstage (-); it drops back to U.
 import { Director, SCM_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(11)
+  await d.openLevel(12)
   const row = d.page.locator('.pane-scm .scm-row', { hasText: 'secret-ingredient.txt' })
   const unstage = row.locator('button[title="Unstage"]')
 

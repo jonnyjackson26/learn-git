@@ -1,10 +1,10 @@
-// Level 9: hover menu.txt in Source Control and click Discard Changes; the M disappears.
+// Level 10: hover menu.txt in Source Control and click Discard Changes; the M disappears.
 // (The app asks "Discard changes?" in a browser popup; the recording accepts it off-camera.)
 import { Director, SCM_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(9)
+  await d.openLevel(10)
   const row = d.page.locator('.pane-scm .scm-row', { hasText: 'menu.txt' })
   const discard = row.locator('button[title="Discard Changes"]')
 

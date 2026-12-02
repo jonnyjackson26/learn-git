@@ -1,9 +1,9 @@
-// Level 8: open hours.txt, change Sunday's 8 PM to 6 PM, save with Ctrl+S, and hours.txt shows M.
+// Level 9: open hours.txt, change Sunday's 8 PM to 6 PM, save with Ctrl+S, and hours.txt shows M.
 import { Director, EXPLORER_CAMERA, EDITOR_CAMERA, SCM_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(8)
+  await d.openLevel(9)
   const file = d.page.locator('.pane-files .tree-row', { hasText: 'hours.txt' })
 
   await d.hold(1.0)                          // full view

@@ -1,9 +1,9 @@
-// Level 11: `git restore --staged` moves secret-ingredient.txt back out of staging (A -> U).
+// Level 12: `git restore --staged` moves secret-ingredient.txt back out of staging (A -> U).
 import { Director, SCM_CAMERA } from './lib.mjs'
 
 /** @param {Director} d */
 export default async function (d) {
-  await d.openLevel(11)
+  await d.openLevel(12)
   await d.startInTerminal()
   await d.typeCommand('git restore --staged secret-ingredient.txt', 14)
   await d.page.locator('.pane-scm .side-section', { hasText: 'Staged Changes' }).waitFor({ state: 'detached' })

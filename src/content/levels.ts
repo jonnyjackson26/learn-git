@@ -32,9 +32,9 @@ import l25 from './levels/25-stash.md?raw'
 import l26 from './levels/26-cherry-pick.md?raw'
 import l27 from './levels/27-tag.md?raw'
 import l28 from './levels/28-annotated-tag.md?raw'
-import l29 from './levels/29-capstone.md?raw'
 import workflowImg from './images/three-step-workflow.png'
 import { renderDemos } from './demos'
+import { review1, review2, review3, review4, review5 } from './reviews'
 
 const l6 = l6raw.replace(
   '{{WORKFLOW_IMAGE}}',
@@ -56,9 +56,7 @@ const l6 = l6raw.replace(
  *  terminal commands typed during this level; `ranGit(now, 'status')` checks for one.
  *  Progress is saved by level id, so levels can go anywhere, but never change an existing id.
  *
- *  UNIT REVIEWS: the last level of a unit, with `review: true`. Its goals are numbered steps, each one
- *  action named with the Git term the lessons taught ("Stage vendors.txt"), never the command.
- *  Give every step a `hint` (what's missing, in plain words) and the lesson that taught it.
+ *  UNIT REVIEWS: the last level of each unit, written in ./reviews.ts (see the notes at its top).
  *
  *  DEMO VIDEOS: a line `{{demo NAME | Caption}}` in a level's markdown shows the looping clip
  *  ./demos/NAME.mp4. Consecutive demo lines sit side by side. Clips are recorded by scripts in
@@ -87,6 +85,8 @@ export interface Goal {
   test: (now: Snapshot, start: Snapshot) => boolean
   /** review levels: shown by the Hint button while this is the current step (the first one not done) */
   hint?: Hint | ((now: Snapshot, start: Snapshot) => Hint)
+  /** runs once, the first time this goal passes: changes the workspace (a scripted surprise). May return a message to show. */
+  onPass?: (t: SetupTools) => Promise<string | void>
 }
 
 export interface LevelDef {
@@ -128,6 +128,9 @@ const tools: SetupTools = {
   },
 }
 
+/** Run a goal's onPass event against the workspace. */
+export const runGoalEvent = (goal: Goal) => goal.onPass?.(tools)
+
 /** Wipe the workspace (including .git), then build the level's starting state. */
 export async function setupLevel(level: Level) {
   await mkdirp(ROOT)
@@ -159,8 +162,6 @@ const MENU_WIP = MENU_U3.replace('Vegetarian ......... $16\n', 'Vegetarian .....
 const SUMMER = 'SUMMER MENU (coming soon)\n\nPeach Prosciutto Pizza .... $18\n'
 const SUMMER_DRINKS = SUMMER + '\nDRINKS\nLemonade ............ $3\n'
 const HOLIDAY = '\nClosed on Thanksgiving and Christmas Day.\n'
-const DOWNTOWN_MENU = margherita(MENU_TIRAMISU, '$17')
-const DELIVERY_MENU = margherita(MENU_TIRAMISU, '$18')
 
 // each level builds on the previous one: a repo with README.md, staged, then committed
 const readmeOnly = async (t: SetupTools) => { await t.write('README.md', README) }
@@ -240,14 +241,6 @@ const unit3Done = async (t: SetupTools) => {
   await t.run('git branch -d price-update')
 }
 
-// ---------- unit reviews ----------
-// Each review has its own made-up business. Steps name the action with the lesson's Git term, but
-// never the command. File and branch names are exact; commit messages and file contents are free.
-
-const EXPO_README = 'RIDGELINE OUTDOOR EXPO\n\nThree days of hunting, fishing and camping gear\nat the county fairgrounds.\n'
-const EXPO_VENDORS = 'VENDORS\n\nBooth 1   Timberline Knives\nBooth 2   Cedar Creek Fly Shop\nBooth 3   Northfork Optics\nBooth 4   High Plains Camp Supply\n'
-const EXPO_SCHEDULE = 'SCHEDULE\n\nFriday ..... 12 PM - 8 PM\nSaturday ... 9 AM - 8 PM\nSunday ..... 10 AM - 4 PM\n'
-
 const noMarkers = (s: string | undefined) => !!s && !/^(<{7}|={7}|>{7})/m.test(s)
 const ranMatch = (n: Snapshot, re: RegExp) => n.commands.some(c => re.test(c.trim()))
 
@@ -285,37 +278,7 @@ export const units: Unit[] = [
         setup: firstCommit,
         goals: [{ label: 'Run git log in the terminal', test: n => ranGit(n, 'log') }],
       },
-      {
-        id: 'review-1', title: 'Unit 1 review', review: true,
-        body: "# Unit 1 review: Ridgeline Outdoor Expo\n\nThe expo's vendor list keeps getting overwritten, and nobody can get the old version back. Use Git to save a copy of `vendors.txt` that can't be lost.\n\nNo commands are given this time. You've learned them all. Stuck on a step? Press **Hint**.",
-        setup: async t => {
-          await t.write('README.md', EXPO_README)
-          await t.write('vendors.txt', EXPO_VENDORS)
-          await t.write('schedule.txt', EXPO_SCHEDULE)
-        },
-        goals: [
-          {
-            label: 'Create a Git repository in this folder',
-            test: n => n.isRepo,
-            hint: { text: "There's no repository in this folder yet, so Git can't save anything here. Create one first.", lesson: 'init' },
-          },
-          {
-            label: 'Stage vendors.txt',
-            test: n => n.staged.includes('vendors.txt') || n.committed.includes('vendors.txt'),
-            hint: { text: 'Git only commits files that are in the staging area, and vendors.txt is not there yet. Add it.', lesson: 'stage' },
-          },
-          {
-            label: 'Commit vendors.txt',
-            test: n => n.committed.includes('vendors.txt'),
-            hint: { text: 'vendors.txt is in the staging area. Now make a commit, with a message that says what you saved.', lesson: 'commit' },
-          },
-          {
-            label: 'View the commit history and find your commit',
-            test: n => n.committed.includes('vendors.txt') && ranGit(n, 'log'),
-            hint: { text: 'Your commit is saved. Now show the list of commits in this repository.', lesson: 'log' },
-          },
-        ],
-      },
+      review1,
     ],
   },
   {
@@ -382,6 +345,7 @@ export const units: Unit[] = [
           { label: 'Commit your .gitignore file', test: n => n.committed.includes('.gitignore') },
         ],
       },
+      review2,
     ],
   },
   {
@@ -461,6 +425,7 @@ export const units: Unit[] = [
           { label: 'Commit the merge', test: (n, s) => n.merges > s.merges },
         ],
       },
+      review3,
     ],
   },
   {
@@ -542,6 +507,7 @@ export const units: Unit[] = [
           { label: 'Bring your menu edit back with git stash pop', test: n => n.stashes === 0 && /Buffalo Chicken/.test(n.files['menu.txt'] ?? '') && /125 Main Street/.test(n.files['location.txt'] ?? '') },
         ],
       },
+      review4,
     ],
   },
   {
@@ -584,38 +550,7 @@ export const units: Unit[] = [
           { label: 'Read it back with git show v0.1', test: n => n.annotatedTags.includes('v0.1') && ranMatch(n, /^git\s+show\s+v0\.1/) },
         ],
       },
-    ],
-  },
-  {
-    title: 'Final project',
-    levels: [
-      {
-        id: 'capstone', title: 'A second location', body: l29,
-        setup: async t => {
-          await unit3Done(t)
-          await t.run('git switch -c delivery')
-          await t.write('menu.txt', DELIVERY_MENU)
-          await t.write('delivery.txt', 'DELIVERY\n\nWe deliver within 5 miles.\n')
-          await t.run('git add .')
-          await t.run('git commit -m "add delivery"')
-          await t.run('git switch main')
-          await t.write('menu.txt', DOWNTOWN_MENU)
-          await t.run('git commit -am "margherita is $17 this fall"')
-        },
-        goals: [
-          {
-            label: 'On a new branch called downtown, commit a file named downtown.txt',
-            test: (n, s) => (n.branchLogs.downtown ?? []).length > (s.branchLogs.main ?? []).length,
-          },
-          { label: 'Merge downtown into main', test: n => n.branch === 'main' && n.committed.includes('downtown.txt') },
-          {
-            label: 'Merge delivery into main and resolve the conflict',
-            test: (n, s) => n.merges > s.merges && (n.branchLogs.main ?? []).includes('add delivery') && !n.merging && noMarkers(n.files['menu.txt']),
-          },
-          { label: 'Delete the downtown and delivery branches', test: n => !n.branches.includes('downtown') && !n.branches.includes('delivery') && n.committed.includes('downtown.txt') },
-          { label: 'Tag the finished main as v2.0 with an annotated tag', test: n => n.annotatedTags.includes('v2.0') && n.tagged['v2.0'] === (n.branchLogs.main ?? [])[0] },
-        ],
-      },
+      review5,
     ],
   },
 ]
@@ -630,6 +565,8 @@ export const LEGACY_LEVEL_ORDER = [
   'branch-delete', 'conflict', 'show', 'detached', 'amend', 'revert', 'reset', 'stash', 'cherry-pick', 'tag',
   'annotated-tag', 'capstone',
 ]
+/** Levels that were removed, and the level that replaced each one. */
+export const RENAMED_LEVELS: Record<string, string> = { capstone: 'review-5' }
 
 // re-exported so level authors can import everything they need from one place
 export { changedFiles, ranGit }
