@@ -20,8 +20,8 @@ const linkTerms = (html: string) =>
     const ide = !!termById.get(id)?.spotlight
     return `<a class="term${ide ? ' ide' : ''}" href="#" data-term="${id}">${text}${ide ? TARGET : BOOK}</a>`
   })
-  // web links open in a new tab, so following one doesn't leave the app
-  .replace(/<a href="(https?:[^"]+)"/g, '<a href="$1" target="_blank" rel="noopener noreferrer"')
+  // web links (and site files like /THIRD-PARTY-NOTICES.txt) open in a new tab, so following one doesn't leave the app
+  .replace(/<a href="((?:https?:|\/)[^"]+)"/g, '<a href="$1" target="_blank" rel="noopener noreferrer"')
 
 type Pop = { id: string; anchor: HTMLElement; pinned: boolean }
 const GAP = 6, EDGE = 8

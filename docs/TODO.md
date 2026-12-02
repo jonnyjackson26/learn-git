@@ -1,24 +1,3 @@
-Your app is built from other people's code. React, Monaco, xterm and the rest are each released under a license, and MIT and Apache-2.0 have one condition: if you give people a copy of that code, you must include the original author's copyright line and license text with it. They're free to use, but they aren't public domain.
-
-When you run npm run build, Vite squashes all those libraries into a few files in dist/. The license text from each library gets left out. If you put dist/ on a website or hand it to someone, you're distributing their code without their required notice.
-
-The fix is to include one file listing every library you bundled, with its license text. That's called a third-party notices file.
-How to make it:
-
-
-npx license-checker --production --customPath
-Or use generate-license-file. Either one reads node_modules and writes a text file with every dependency's license. Put that file next to the built app, for example as dist/THIRD-PARTY-NOTICES.txt, and link to it from an "About" or footer.
-
-
-
-
-
-
-
-
-
-
-
 
 long term:
 SEO
@@ -26,11 +5,11 @@ maybe a floating help button at the bottom left (ai??)
 forum to ask questions
 make it mobile friendly.
 analytics
-A real README. Right now it's two lines. It needs a GIF of the app in use above the fold, the live link, a one-line pitch, a feature list and "how it works" (isomorphic-git and lightning-fs). Your npm run demos script can record the GIF.
-Check the history before going public. Once the repo is public, every past commit is visible too. Check it for secrets, .env files and personal notes.
 
-Link previews. Add Open Graph meta tags and a 1200×630 social image. LinkedIn, Slack, Discord and X all show a preview card, and a link without one looks broken.
+
+
 Shareable completion card: "I finished Unit 2 of Learn Git 🎉" with a link, made for LinkedIn. Students love posting these.
+
 Links to a level: so teachers and Redditors can send people straight to the level that answers a question.
 
 

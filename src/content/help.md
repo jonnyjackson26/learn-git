@@ -25,3 +25,5 @@ Nothing you do here leaves your computer. There is no server.
 Learn Git is an independent project. It isn't affiliated with or endorsed by the Git project or Software Freedom Conservancy. Git and the Git logo are trademarks of Software Freedom Conservancy, Inc.
 
 The [Git logo](https://git-scm.com/community/logos) is by Jason Long, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Learn Git is open source under the [MIT License](https://github.com/jonnyjackson26/learn-git/blob/main/LICENSE). It's built on other open-source software. See the [third-party notices](/THIRD-PARTY-NOTICES.txt) for their licenses.
