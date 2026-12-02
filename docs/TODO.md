@@ -28,11 +28,11 @@ make it mobile friendly.
 analytics
 A real README. Right now it's two lines. It needs a GIF of the app in use above the fold, the live link, a one-line pitch, a feature list and "how it works" (isomorphic-git and lightning-fs). Your npm run demos script can record the GIF.
 Check the history before going public. Once the repo is public, every past commit is visible too. Check it for secrets, .env files and personal notes.
-Third-party notices. This is already in your TODO.md. Do it before you share dist/ widely.
+
 Link previews. Add Open Graph meta tags and a 1200×630 social image. LinkedIn, Slack, Discord and X all show a preview card, and a link without one looks broken.
 Shareable completion card: "I finished Unit 2 of Learn Git 🎉" with a link, made for LinkedIn. Students love posting these.
 Links to a level: so teachers and Redditors can send people straight to the level that answers a question.
-"Good first issue" labels: contributors become promoters.
+
 
 the .gitignore icon is weird in explorer
 

@@ -19,3 +19,9 @@ Nothing you do here leaves your computer. There is no server.
 - Your files and progress are saved in this browser. Clearing your site data removes them.
 - Clone, push and pull aren't available. Everything is local.
 - Use **Reset** in the title bar to wipe all files and progress and start over.
+
+## Credits
+
+Learn Git is an independent project. It isn't affiliated with or endorsed by the Git project or Software Freedom Conservancy. Git and the Git logo are trademarks of Software Freedom Conservancy, Inc.
+
+The [Git logo](https://git-scm.com/community/logos) is by Jason Long, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
