@@ -10,6 +10,6 @@ Here's the job:
 4. Delete the `downtown` and `delivery` branches.
 5. Tag the finished `main` as `v2.0` with an **annotated** tag.
 
-Useful commands: `git status`, `git log --oneline`, the Graph, and `help` for the full list.
+Useful commands: `git status`, `git log --oneline`, the Graph, and `git help` for the full list.
 
 Good luck!

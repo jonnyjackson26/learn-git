@@ -822,7 +822,7 @@ export default function App() {
                   }}>{maxed ? <RestoreIcon /> : <MaximizeIcon />}</button>
               })()}
             </div>
-            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} getHint={getHint}
+            <TerminalPanel theme={theme} visible height={panelH} onFsChange={refresh} clearSignal={clearSig} onContinue={continueLevel} onTour={() => startTour()} getHint={getHint}
               track={trackWs} apiRef={termApi} onCleared={(undo, redo) => hist.push({ label: 'Clear terminal', undo, redo })}
               onCommand={line => { commandsRef.current = [...commandsRef.current, line]; store('lg.cmds', JSON.stringify(commandsRef.current)) }} />
           </div>

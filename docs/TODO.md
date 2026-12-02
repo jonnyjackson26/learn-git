@@ -13,18 +13,12 @@ Or use generate-license-file. Either one reads node_modules and writes a text fi
 
 
 
-skyler didnt know that "first commit" WAS Tthe message. he thinkgs message "git commit -m "
 
-
-undo/redo a tt the top below reset. he accidently minizmed the graph tab and didnt know what it was so he wante to redo
 
 
 his first commit was differenta named and when he went to then etx level it switched to "first commit". he says he thought that was aglitch or smtnh, maybe make it so you cant contniue until the message matches what will be in next level
 
 
-if you want to learn the UI only, you should be able to miminize the terminal. or have a close button. the backspace "clear" button he thought was close terminal
-
-Add sections for UI vs in Terminal
 
 i say in level 6 "graph section" in source control panel, but its not even in it.
 
@@ -104,7 +98,6 @@ doesnt save the .gitignore file
 add a unit review after every unit. like you only ever create a repository once. you shuld have to do it again at the end of the unit - dont give them commands to run. have a "hint option" that knows that, if you havent created a git repo yet, the hint is "you need to create a repo". 
 options for projects (cabelas gun show, restaurant)
 
-tour of IDE
 maybe a floating help button at the bottom left (ai??)
 or type "tour" or "help" in terminal at any point
 

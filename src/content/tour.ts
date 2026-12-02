@@ -39,7 +39,7 @@ export const tourSteps: TourStep[] = [
   {
     target: ['.panel'],
     title: 'Terminal',
-    body: 'This is where you type git commands. Press Enter to run one. Type `help` to see what’s available, and `continue` to go to the next level.',
+    body: 'This is where you type git commands. Press Enter to run one. Type `help` if you’re stuck, `tour` to see this tour again, and `continue` to go to the next level.',
   },
   {
     target: ['.level-btn'],

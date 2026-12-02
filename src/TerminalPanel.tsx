@@ -2,7 +2,7 @@ import { MutableRefObject, useEffect, useRef, useState } from 'react'
 import { IMarker, Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SerializeAddon } from '@xterm/addon-serialize'
-import { HELP, runGit, tokenize, currentBranch, isRepo } from './gitShell'
+import { HELP, GIT_COMMANDS, cmdStyle as k, runGit, tokenize, currentBranch, isRepo } from './gitShell'
 import { termTheme, Theme } from './themes'
 
 interface Props {
@@ -13,6 +13,8 @@ interface Props {
   clearSignal: number
   /** `continue` / `c`: try to advance to the next level */
   onContinue: () => Promise<{ advanced: boolean; message?: string }>
+  /** `tour`: start the IDE tour */
+  onTour: () => void
   /** called after each git command; returns a one-time hint to print (or null) */
   getHint: () => string | null
   /** every non-empty line the user submits */
@@ -25,13 +27,14 @@ interface Props {
   apiRef: MutableRefObject<{ clear: () => void } | null>
 }
 
-export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, getHint, onCommand, track, onCleared, apiRef }: Props) {
+export default function TerminalPanel({ theme, visible, height, onFsChange, clearSignal, onContinue, onTour, getHint, onCommand, track, onCleared, apiRef }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>()
   const fit = useRef<FitAddon>()
   const fsCb = useRef(onFsChange)
   fsCb.current = onFsChange
   const contRef = useRef(onContinue); contRef.current = onContinue
+  const tourRef = useRef(onTour); tourRef.current = onTour
   const hintRef = useRef(getHint); hintRef.current = getHint
   const cmdRef = useRef(onCommand); cmdRef.current = onCommand
   const trackRef = useRef(track); trackRef.current = track
@@ -98,7 +101,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
     }
     apiRef.current = { clear: () => clearTracked(true) }
 
-    t.writeln('\x1b[1mLearn Git terminal\x1b[0m — git commands only (isomorphic-git). Type \x1b[36mhelp\x1b[0m.')
+    t.writeln(`Type git commands here and press Enter. New here? Type ${k('help')} or ${k('tour')}.`)
     prompt()
 
     const exec = async (line: string) => {
@@ -108,6 +111,7 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
       cmdRef.current(line.trim())
       if (bin === 'clear' || bin === 'cls') { clearTracked(false); return }
       if (bin === 'help') { t.write(HELP.replace(/\n/g, '\r\n') + '\r\n'); return }
+      if (bin === 'tour') { tourRef.current(); return }
       if (bin === 'continue' || bin === 'c') {
         const r = await contRef.current()
         if (r.advanced) { t.clear(); t.write('\x1b[2J\x1b[H') }
@@ -115,7 +119,16 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
         return
       }
       if (bin !== 'git') {
-        t.write(`\x1b[31mCommand not allowed: '${bin}'. This terminal only runs git commands (plus help, clear and continue).\x1b[0m\r\n`)
+        // Friendly nudge instead of a bare refusal. The rest of the line is kept as typed.
+        const y = (s: string) => `\x1b[33m${s}\x1b[0m`
+        const lower = bin.toLowerCase()
+        const after = line.trim().slice(bin.length)
+        if (['help', 'tour', 'continue', 'c', 'clear', 'cls', 'git'].includes(lower))
+          t.write(y('Commands are lowercase. Try: ') + k(lower + after) + '\r\n')
+        else if (GIT_COMMANDS.includes(lower))
+          t.write(k(lower) + y(' is a git command. Try: ') + k('git ' + lower + after) + '\r\n')
+        else
+          t.write(y('This terminal only understands git commands. Type ') + k('help') + y(' to see what you can do.') + '\r\n')
         return
       }
       await trackRef.current(line.trim(), async () => {

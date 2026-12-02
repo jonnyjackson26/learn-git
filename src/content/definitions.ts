@@ -33,7 +33,7 @@ export const terms: Term[] = [
   { id: 'ide', term: 'IDE', category: 'ide',
     def: 'An IDE (integrated development environment) is an app for writing code that puts your files, an editor and a terminal in one window. VS Code is a popular one, and this site is made to look like it.' },
   { id: 'terminal', term: 'Terminal', category: 'ide', spotlight: ['.panel'],
-    def: 'The box at the bottom where you type commands and press Enter to run them. Here it only runs git commands, plus `help`, `clear` and `continue`.' },
+    def: 'The box at the bottom where you type commands and press Enter to run them. Here it only runs git commands, plus `help`, `tour`, `clear` and `continue`.' },
   { id: 'source-control', term: 'Source Control panel', category: 'ide', spotlight: ['.pane-scm'],
     def: 'The middle section of the left sidebar. It shows what git sees: which files changed, which are staged, and a box for writing a commit message.' },
   { id: 'explorer', term: 'Explorer', category: 'ide', spotlight: ['.pane-files'],

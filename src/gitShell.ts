@@ -15,7 +15,17 @@ const c = {
   yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
   cyan: (s: string) => `\x1b[36m${s}\x1b[0m`,
   dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+  /** something to type: bold cyan, so it stands out without quotes */
+  cmd: (s: string) => `\x1b[1;36m${s}\x1b[0m`,
 }
+export const cmdStyle = c.cmd
+
+/** Every `git <command>` this terminal runs. runGit refuses anything else, so this list is the source of truth. */
+export const GIT_COMMANDS = [
+  'init', 'status', 'add', 'rm', 'commit', 'restore', 'log', 'diff', 'show', 'rev-parse', 'ls-files',
+  'branch', 'switch', 'checkout', 'merge', 'revert', 'reset', 'stash', 'cherry-pick', 'tag', 'config',
+  'version', 'help',
+]
 
 export function tokenize(line: string): string[] {
   const out: string[] = []
@@ -30,7 +40,23 @@ export function tokenize(line: string): string[] {
   return out
 }
 
-export const HELP = `Only git commands are allowed in this terminal (isomorphic-git, local operations).
+/** `help`: the short beginner menu */
+export const HELP = `This is the terminal. Type a command and press Enter to run it.
+
+  ${c.cmd('tour')}       show me around the screen
+  ${c.cmd('continue')}   go to the next level (once this level's goals are done)
+  ${c.cmd('clear')}      wipe this box clean
+  ${c.cmd('git help')}   list every git command
+
+Tips
+  Copy: select text (or Ctrl+Shift+C)    Paste: Ctrl+V or right-click
+  Ctrl+C cancels what you're typing
+  Scroll up to see earlier output
+
+Stuck? Read the Instructions on the left, or type ${c.cmd('tour')}.`
+
+/** `git help`: the full reference */
+export const GIT_HELP = `Every git command this terminal understands (they all run locally, in your browser).
 
   Basics     git init | status | add <paths|.> | rm [--cached] <paths>
              git commit -m <msg> [-a] [--amend] | restore [--staged] <paths>
@@ -45,7 +71,8 @@ export const HELP = `Only git commands are allowed in this terminal (isomorphic-
 
   Commits can be named by hash (abc1234), branch, tag, HEAD, HEAD~1, HEAD~2 ...
 
-  clear  -  clear the screen      help  -  show this message
+  clear  -  clear the screen      help  -  the short beginner menu
+  tour  -  show me around the screen
   continue (or c)  -  go to the next level once its goals are met
 
   Copy: select text (or Ctrl+Shift+C)    Paste: Ctrl+V or right-click
@@ -313,7 +340,9 @@ export async function runGit(args: string[], io: ShellIO): Promise<void> {
   const short = (oid: string) => oid.slice(0, 7)
   const headOid = async () => { try { return await git.resolveRef({ fs, dir, ref: 'HEAD' }) } catch { return null } }
 
-  if (!cmd || cmd === 'help' || cmd === '--help') return out(HELP)
+  if (!cmd || cmd === 'help' || cmd === '--help') return out(GIT_HELP)
+  if (!GIT_COMMANDS.includes(cmd) && cmd !== '--version')
+    return io.write(c.red(`git: '${cmd}' is not supported here. Type `) + c.cmd('git help') + c.red(' for the list of commands.') + '\r\n')
   if (cmd === 'version' || cmd === '--version') return out('git version 2.x (isomorphic-git)')
   if (cmd === 'init') {
     await git.init({ fs, dir, defaultBranch: 'main' })
@@ -705,6 +734,6 @@ export async function runGit(args: string[], io: ShellIO): Promise<void> {
       return out(flag('--short') ? short(oid) : oid)
     }
     default:
-      fail(`git: '${cmd}' is not supported here. Type 'help' for the list of commands.`)
+      fail(`git: '${cmd}' is not supported here.`) // unreachable while GIT_COMMANDS matches this switch
   }
 }
