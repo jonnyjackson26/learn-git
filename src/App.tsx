@@ -843,7 +843,7 @@ export default function App() {
             <div className={'page-host' + (!active && page === 'instructions' ? '' : ' hidden')}>
               <Instructions level={levels[levelIdx]} index={levelIdx} total={levels.length}
                 goalState={goalState} done={levelDone} onContinue={() => { continueLevel().then(r => { if (r.advanced) setClearSig(n => n + 1) }) }}
-                onSkip={() => enterLevel(levelIdx + 1, true)} getHint={reviewHint} />
+                getHint={reviewHint} />
             </div>
             <div className={'page-host' + (!active && page === 'definitions' ? '' : ' hidden')}>
               <Definitions focus={defFocus} onShowMe={showMe} onBack={fromLesson ? () => showPage('instructions') : undefined} />

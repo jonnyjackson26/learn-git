@@ -8,7 +8,7 @@ A review level comes after each unit. It gives the student a scenario and tasks 
 |-------|----------|
 | Where | One review after each of Units 1–5. The Unit 5 review **replaces the capstone**, and Unit 6 is removed. |
 | Starting state | Units 1–2: an empty folder with the theme's files and no repo, so the student must create one. Units 3–5: a repo prebuilt for that unit's skills. |
-| Required? | No. Reviews can be skipped with a "Skip review" button. |
+| Required? | No button to skip; like any level, the student can jump ahead from the level menu. |
 | Hints | Tiered, on the current step. First click: what's missing, in plain words, based on the current state (no repo yet → "There's no repository in this folder yet…"). Second click: a link to the lesson that taught it, opened inside the review so the workspace is kept. Never shows the command. |
 | Themes | One fixed theme per review, no picker. Made-up names only. U1 **Ridgeline Outdoor Expo**, U2 **Rosa's Taco Truck**, U3 **sports team**, U4 **band**, U5 the **expo** again, bigger (final project). |
 | Wording | Each step is one action named with the Git term the lessons taught ("Create a Git repository in this folder", "Stage vendors.txt", "Commit vendors.txt", "View the commit history"). Never the command, and never a vague state like "the folder is tracked by Git". |
@@ -64,7 +64,7 @@ All five are built, in `src/content/reviews.ts`. File and branch names below are
 
 ## How it works
 
-- `review: true` on a level shows its goals as numbered steps with a Hint button and a Skip button.
+- `review: true` on a level shows its goals as numbered steps with a Hint button. The bottom box is the same as a normal level's.
 - `hint` on a goal: a `{ text, lesson }`, or a function of the workspace that returns one. The lesson link opens in place, so the review's workspace is kept.
 - `onPass` on a goal runs once, the first time it passes, and can change the workspace and return a message (shown as a toast and in the terminal). `Snapshot.fired[i]` is the command count when goal i's event ran, so a later step can require a command typed after it.
 - Progress is saved by level id (`lg.levelId`). Old saved level numbers are migrated through `LEGACY_LEVEL_ORDER`, and removed levels go to their replacement through `RENAMED_LEVELS`.

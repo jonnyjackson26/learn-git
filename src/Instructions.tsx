@@ -9,13 +9,11 @@ interface Props {
   goalState: boolean[]
   done: boolean
   onContinue: () => void
-  /** review levels: go on to the next level without finishing this one */
-  onSkip: () => void
   /** review levels: the hint for the current step, based on the workspace now */
   getHint: () => Promise<{ goal: number; hint: Hint } | null>
 }
 
-export default function Instructions({ level, index, total, goalState, done, onContinue, onSkip, getHint }: Props) {
+export default function Instructions({ level, index, total, goalState, done, onContinue, getHint }: Props) {
   const last = index >= total - 1
   const unit = units[level.unit]
   const inUnit = levels.filter(l => l.unit === level.unit)
@@ -97,15 +95,10 @@ export default function Instructions({ level, index, total, goalState, done, onC
 
         {done ? (
           <div className="goal-banner ok">
-            <b>{last ? 'You finished every level!' : level.review ? 'Review complete!' : unitEnd ? `Unit ${level.unit + 1} complete!` : level.goals.length ? 'Level complete!' : 'Ready when you are.'}</b>
+            <b>{last ? 'You finished every level!' : unitEnd ? `Unit ${level.unit + 1} complete!` : level.goals.length ? 'Level complete!' : 'Ready when you are.'}</b>
             {unitEnd && next && <> Up next: <b>Unit {level.unit + 2}: {next.title}</b>.</>}
             {!last && <> Type <code>continue</code> (or <code>c</code>) in the terminal, or use the button.</>}
             {!last && <div><button className="btn" onClick={onContinue}>{unitEnd ? `Start unit ${level.unit + 2}` : `Continue to level ${index + 1}`} →</button></div>}
-          </div>
-        ) : level.review ? (
-          <div className="goal-banner">
-            Each step ticks off by itself when it's done. When all {level.goals.length} are done, type <code>continue</code> (or <code>c</code>) in the terminal.
-            {!last && <div><button className="btn secondary" onClick={onSkip}>Skip review →</button></div>}
           </div>
         ) : (
           <div className="goal-banner">
