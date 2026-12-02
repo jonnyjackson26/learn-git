@@ -12,12 +12,8 @@ Or use generate-license-file. Either one reads node_modules and writes a text fi
 
 
 
-UI for units 3-5: branch picker on the status bar (create + switch), diff view when you click a changed file in Source Control, and merge / stash / revert / reset. Then teach them in those levels like unit 2 does.
 
 
-the .gitignore icon is weird in explorer
-
-too wordy and confusing "add for each file add the path within" in gitignore
 
 
 
@@ -39,3 +35,8 @@ Shareable completion card: "I finished Unit 2 of Learn Git 🎉" with a link, ma
 Links to a level: so teachers and Redditors can send people straight to the level that answers a question.
 "Star on GitHub" button: helps the repo trend.
 "Good first issue" labels: contributors become promoters.
+
+the .gitignore icon is weird in explorer
+
+
+UI for units 3-5: branch picker on the status bar (create + switch), diff view when you click a changed file in Source Control, and merge / stash / revert / reset. Then teach them in those levels like unit 2 does.
