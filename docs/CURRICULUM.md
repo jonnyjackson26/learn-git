@@ -5,7 +5,7 @@ Everything runs locally on isomorphic-git (v1.42). Remotes (clone/push/pull) are
 can only reach a remote over HTTP, which would need a server.
 
 Levels are defined in `src/content/levels.ts` (the `units` array) with their text in `src/content/levels/NN-*.md`.
-Progress is saved by level number, so new levels go at the end.
+Progress is saved by level id, so levels can be added anywhere. A review level ends each unit (see `docs/REVIEWS.md`).
 
 | Unit | Levels | Teaches |
 |------|--------|---------|

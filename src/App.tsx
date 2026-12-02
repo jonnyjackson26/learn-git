@@ -21,8 +21,9 @@ import Definitions from './Definitions'
 import { Term } from './content/definitions'
 import helpText from './content/help.md?raw'
 import Instructions from './Instructions'
-import { levels, setupLevel, units } from './content/levels'
+import { Hint, LEGACY_LEVEL_ORDER, levels, resolveLevel, setupLevel, units } from './content/levels'
 import { Snapshot, takeSnapshot } from './snapshot'
+import { TASK_STYLE } from './reviewStyle'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
 import { BranchIcon, PaletteIcon, RedoIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon } from './Icons'
@@ -93,6 +94,11 @@ export default function App() {
   const [goalState, setGoalState] = useState<boolean[]>([])
   const [levelDone, setLevelDone] = useState(false)
   const levelIdxRef = useRef(0)
+  /** the project picked for the current review level (null: not a review, or not picked yet) */
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const projectRef = useRef<string | null>(null)
+  /** the current level, with the picked review project's story, goals and setup applied */
+  const curLevel = () => { const l = levels[levelIdxRef.current]; return l && resolveLevel(l, projectRef.current) }
   const startRef = useRef<Snapshot | null>(null)
   const doneRef = useRef(false)
   const announced = useRef(false)
@@ -290,9 +296,11 @@ export default function App() {
 
   /** Re-check the current level's goals against the workspace. */
   const evaluate = useCallback(async () => {
-    const lvl = levels[levelIdxRef.current]
+    const lvl = curLevel()
     const start = startRef.current
     if (!lvl || !start) return { done: false, states: [] as boolean[] }
+    // a review isn't done until a project is picked and its goals are met
+    if (lvl.review && !projectRef.current) { doneRef.current = false; setGoalState([]); setLevelDone(false); return { done: false, states: [] as boolean[] } }
     const now = await takeSnapshot()
     now.commands = commandsRef.current
     // a goal that has passed stays checked for the rest of the level
@@ -349,10 +357,19 @@ export default function App() {
       await initWorkspace()
       let idx = -1
       try {
-        const savedLevel = localStorage.getItem('lg.level'), start = localStorage.getItem('lg.start')
+        // progress used to be saved by level number; move an old number to its id once
+        const oldNum = localStorage.getItem('lg.level')
+        if (oldNum !== null) {
+          const id = LEGACY_LEVEL_ORDER[+oldNum]
+          if (id) store('lg.levelId', id)
+          localStorage.removeItem('lg.level')
+        }
+        const savedId = localStorage.getItem('lg.levelId'), start = localStorage.getItem('lg.start')
         const done = JSON.parse(localStorage.getItem('lg.completed') || '[]') as string[]
-        if (savedLevel !== null && start && levels[+savedLevel]) {
-          idx = +savedLevel; startRef.current = JSON.parse(start)
+        const savedIdx = levels.findIndex(l => l.id === savedId)
+        if (savedIdx >= 0 && start) {
+          idx = savedIdx; startRef.current = JSON.parse(start)
+          projectRef.current = localStorage.getItem('lg.project'); setProjectId(projectRef.current)
           levelIdxRef.current = idx; setLevelIdx(idx); setCompleted(new Set(done))
         }
       } catch { /* start fresh */ }
@@ -417,18 +434,22 @@ export default function App() {
   }, [])
 
   /** Build a level's starting workspace and switch to its instructions. */
-  const enterLevel = useCallback(async (i: number, clearTerm: boolean) => {
-    const lvl = levels[i]; if (!lvl) return
+  /** `project`: for a review level, the project to play it as (null shows the project picker). */
+  const enterLevel = useCallback(async (i: number, clearTerm: boolean, project: string | null = null) => {
+    if (!levels[i]) return
+    const lvl = resolveLevel(levels[i], project)
     hist.clear(); closedBuffers.current.clear() // undo history is per level
     closeTabs(tabsRef.current, true)
     await setupLevel(lvl)
     await (pfs as any).flush?.()
     startRef.current = await takeSnapshot()
     levelIdxRef.current = i; announced.current = false; doneRef.current = false
+    projectRef.current = project; setProjectId(project)
     commandsRef.current = []; store('lg.cmds', '[]')
     latchRef.current = []; store('lg.latch', '[]')
     setLevelIdx(i); setGoalState(lvl.goals.map(() => false)); setLevelDone(false)
-    store('lg.level', String(i)); store('lg.start', JSON.stringify(startRef.current))
+    store('lg.levelId', lvl.id); store('lg.start', JSON.stringify(startRef.current))
+    if (project) store('lg.project', project); else localStorage.removeItem('lg.project')
     setActive(null); setPage('instructions'); setFromLesson(false)
     if (clearTerm) setClearSig(n => n + 1)
     await refresh()
@@ -438,8 +459,14 @@ export default function App() {
     const i = levelIdxRef.current
     const { done, states } = await evaluate()
     if (!done) {
-      const todo = levels[i].goals.filter((_, k) => !states[k]).map(g => '  ○ ' + g.label)
-      return { advanced: false, message: '\x1b[33mNot quite yet. Still to do:\x1b[0m\n' + todo.join('\n') + '\n\x1b[2mStuck? Skip ahead any time from the level menu at the top.\x1b[0m' }
+      const lvl = curLevel()!
+      if (lvl.review && !projectRef.current)
+        return { advanced: false, message: '\x1b[33mPick a project in the Instructions tab first, or use Skip review.\x1b[0m' }
+      const left = lvl.goals.filter((_, k) => !states[k])
+      if (lvl.review && TASK_STYLE === 'story-hidden')
+        return { advanced: false, message: `\x1b[33mNot quite yet. ${left.length} task${left.length === 1 ? '' : 's'} left.\x1b[0m\n\x1b[2mStuck? Use the Hint button in the Instructions tab.\x1b[0m` }
+      const todo = left.map(g => '  ○ ' + g.label)
+      return { advanced: false, message: '\x1b[33mNot quite yet. Still to do:\x1b[0m\n' + todo.join('\n') + '\n\x1b[2m' + (lvl.review ? 'Stuck? Use the Hint button in the Instructions tab.' : 'Stuck? Skip ahead any time from the level menu at the top.') + '\x1b[0m' }
     }
     if (i >= levels.length - 1) return { advanced: false, message: '\x1b[32mYou finished every level!\x1b[0m' }
     await enterLevel(i + 1, false)
@@ -455,6 +482,19 @@ export default function App() {
   }, [])
 
   const goToLevel = (i: number) => { enterLevel(i, true) }
+
+  /** The Hint button: a plain-words hint for the first goal not met yet, based on the workspace now. */
+  const reviewHint = useCallback(async (): Promise<{ goal: number; hint: Hint } | null> => {
+    const lvl = curLevel(), start = startRef.current
+    if (!lvl || !start) return null
+    const { states } = await evaluate()
+    const goal = states.findIndex(s => !s)
+    const h = lvl.goals[goal]?.hint
+    if (!h) return null
+    const now = await takeSnapshot()
+    now.commands = commandsRef.current
+    return { goal, hint: typeof h === 'function' ? h(now, start) : h }
+  }, [evaluate]) // eslint-disable-line
 
   const writeTab = async (p: string) => {
     const m = findModel(p); if (!m) return
@@ -775,8 +815,10 @@ export default function App() {
           <div className="editor-area">
             {/* both pinned pages stay mounted (just hidden) so each keeps its scroll position */}
             <div className={'page-host' + (!active && page === 'instructions' ? '' : ' hidden')}>
-              <Instructions level={levels[levelIdx]} index={levelIdx} total={levels.length}
-                goalState={goalState} done={levelDone} onContinue={() => { continueLevel().then(r => { if (r.advanced) setClearSig(n => n + 1) }) }} />
+              <Instructions level={resolveLevel(levels[levelIdx], projectId)} index={levelIdx} total={levels.length}
+                goalState={goalState} done={levelDone} onContinue={() => { continueLevel().then(r => { if (r.advanced) setClearSig(n => n + 1) }) }}
+                project={projectId} onPickProject={id => enterLevel(levelIdx, true, id)}
+                onSkip={() => enterLevel(levelIdx + 1, true)} getHint={reviewHint} />
             </div>
             <div className={'page-host' + (!active && page === 'definitions' ? '' : ' hidden')}>
               <Definitions focus={defFocus} onShowMe={showMe} onBack={fromLesson ? () => showPage('instructions') : undefined} />

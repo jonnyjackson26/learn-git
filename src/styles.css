@@ -225,6 +225,17 @@ button.sb-item { color: inherit; font: inherit; height: 100%; }
 .goal-banner.ok { border-color: #73c991; }
 .goal-banner .btn { margin-top: 10px; }
 
+/* unit reviews */
+.project-cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
+.project-card { flex: 1 1 200px; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px 16px;
+  background: var(--sideBar); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.project-card:hover { border-color: var(--accent); }
+.project-card span { color: var(--fgMuted); font-size: 13px; }
+.project-note { color: var(--fgMuted); font-size: 13px; }
+.goal-list li.goal-hidden { font-style: italic; }
+.hint-box { margin-top: 12px; }
+.hint-text { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid #e2c08d; background: var(--sideBar); }
+
 
 .page-scroll .page:not(:last-child) { padding-bottom: 0; }
 .goals h2 { margin-top: 8px; }
