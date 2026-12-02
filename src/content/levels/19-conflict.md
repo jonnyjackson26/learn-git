@@ -1,6 +1,6 @@
 # Merge conflicts
 
-Two managers changed the price of the Margherita at the same time:
+Two managers changed the price of the Pepperoni at the same time:
 
 - On `main`: raised to **$15**
 - On `price-update`: raised to **$16**
@@ -15,9 +15,9 @@ Git stops with `CONFLICT (content): Merge conflict in menu.txt`. Open `menu.txt`
 
 ```
 <<<<<<< main
-Margherita ........ $15
+Pepperoni .......... $15
 =======
-Margherita ........ $16
+Pepperoni .......... $16
 >>>>>>> price-update
 ```
 
@@ -25,7 +25,7 @@ These lines are [conflict markers](term:conflict-markers). Everything between `<
 
 The managers agreed on **$16**. To [resolve the conflict](term:resolve):
 
-1. Edit the file so it says what it should, with exactly one Margherita line. Delete all three marker lines.
+1. Edit the file so it says what it should, with exactly one Pepperoni line. Delete all three marker lines.
 2. Save, then mark the conflict resolved by staging the file: `git add menu.txt`
 3. Finish the merge: `git commit` (no `-m` needed, git already has a message ready)
 

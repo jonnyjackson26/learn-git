@@ -139,7 +139,7 @@ export async function setupLevel(level: Level) {
 }
 
 const README = 'THE BRICK OVEN\n\nA neighborhood pizza restaurant serving\npizza, calzones, salads, and desserts.\n\nWelcome!\n'
-const MENU = 'THE BRICK OVEN MENU\n\nPIZZA\nMargherita ........ $14\nPepperoni .......... $16\nSupreme ............ $18\nVegetarian ......... $16\n\nSIDES\nGarlic Knots ....... $6\nHouse Salad ........ $7\n\nDESSERT\nCannoli ............ $5\n'
+const MENU = 'THE BRICK OVEN MENU\n\nPIZZA\nPepperoni .......... $14\nCheese ............. $12\nSupreme ............ $18\nVegetarian ......... $16\n\nSIDES\nGarlic Knots ....... $6\nHouse Salad ........ $7\n\nDESSERT\nCannoli ............ $5\n'
 const HOURS = 'HOURS\n\nMonday - Thursday: 11 AM - 9 PM\nFriday - Saturday: 11 AM - 10 PM\nSunday: 12 PM - 8 PM\n'
 const HOURS_FIXED = HOURS.replace('Sunday: 12 PM - 8 PM', 'Sunday: 12 PM - 6 PM')
 const LOCATION = 'LOCATION\n\n123 Main Street\nProvo, Utah\n\nParking is available behind\nthe restaurant.\n'
@@ -147,17 +147,17 @@ const LOCATION = 'LOCATION\n\n123 Main Street\nProvo, Utah\n\nParking is availab
 const LOCATION_DELIVERY = LOCATION
   .replace('Provo, Utah', 'Provo, UT 84601')
   .replace('Parking is available behind\nthe restaurant.\n', 'We now deliver!\n')
-const MENU_TYPO = MENU.replace('Margherita ........ $14', 'Margherita ........ $1400')
+const MENU_TYPO = MENU.replace('Pepperoni .......... $14', 'Pepperoni .......... $1400')
 const SECRET = 'THE SECRET INGREDIENT\n\nA pinch of love.\n(And a lot of garlic.)\n\nDo not let this leave the kitchen.\n'
 
 // unit 3+: branching and beyond
 const SPECIALS = 'FALL SPECIALS\n\nPumpkin Ricotta Pizza ..... $17\nApple Crumble Calzone ..... $9\n'
 const HOURS_LATE = HOURS_FIXED.replace('Friday - Saturday: 11 AM - 10 PM', 'Friday - Saturday: 11 AM - 11 PM')
 const MENU_TIRAMISU = MENU.replace('Cannoli ............ $5\n', 'Cannoli ............ $5\nTiramisu ........... $7\n')
-const margherita = (menu: string, price: string) => menu.replace('Margherita ........ $14', 'Margherita ........ ' + price)
-/** the menu at the end of unit 3: tiramisu added, margherita settled at $16 */
-const MENU_U3 = margherita(MENU_TIRAMISU, '$16')
-const PRICEY = MENU_U3.replace('Pepperoni .......... $16', 'Pepperoni .......... $26').replace('Supreme ............ $18', 'Supreme ............ $28')
+const pepperoni = (menu: string, price: string) => menu.replace('Pepperoni .......... $14', 'Pepperoni .......... ' + price)
+/** the menu at the end of unit 3: tiramisu added, pepperoni settled at $16 */
+const MENU_U3 = pepperoni(MENU_TIRAMISU, '$16')
+const PRICEY = MENU_U3.replace('Cheese ............. $12', 'Cheese ............. $22').replace('Supreme ............ $18', 'Supreme ............ $28')
 const CATERING = 'CATERING\n\nWe cater parties of 10 or more.\nOrder 48 hours in advance.\n'
 const LUNCH = 'LUNCH SPECIAL\n\nAny slice + a drink ...... $8\n'
 const LUNCH_HOURS = 'Lunch special: weekdays 11 AM - 2 PM\n'
@@ -222,17 +222,17 @@ const divergent = async (t: SetupTools) => {
   await t.run('git commit -am "open later on weekends"')
 }
 const dessertsMerged = async (t: SetupTools) => { await divergent(t); await t.run('git merge desserts') }
-/** main and price-update both changed the margherita price */
+/** main and price-update both changed the pepperoni price */
 const conflicting = async (t: SetupTools) => {
   await dessertsMerged(t)
   await t.run('git branch -d fall-specials')
   await t.run('git branch -d desserts')
   await t.run('git switch -c price-update')
-  await t.write('menu.txt', margherita(MENU_TIRAMISU, '$16'))
-  await t.run('git commit -am "margherita is now $16"')
+  await t.write('menu.txt', pepperoni(MENU_TIRAMISU, '$16'))
+  await t.run('git commit -am "pepperoni is now $16"')
   await t.run('git switch main')
-  await t.write('menu.txt', margherita(MENU_TIRAMISU, '$15'))
-  await t.run('git commit -am "raise margherita to $15"')
+  await t.write('menu.txt', pepperoni(MENU_TIRAMISU, '$15'))
+  await t.run('git commit -am "raise pepperoni to $15"')
 }
 /** end of unit 3: the conflict was resolved in favor of $16, and the branch cleaned up */
 const unit3Done = async (t: SetupTools) => {
@@ -422,7 +422,7 @@ export const units: Unit[] = [
           { label: 'Merge price-update and hit a conflict', test: (n, s) => n.merging || n.merges > s.merges },
           {
             label: 'Edit menu.txt: keep one price and delete the <<<<<<<, ======= and >>>>>>> lines',
-            test: (n, s) => (n.merging || n.merges > s.merges) && noMarkers(n.files['menu.txt']) && !/Margherita.*\n.*Margherita/.test(n.files['menu.txt'] ?? ''),
+            test: (n, s) => (n.merging || n.merges > s.merges) && noMarkers(n.files['menu.txt']) && !/Pepperoni.*\n.*Pepperoni/.test(n.files['menu.txt'] ?? ''),
           },
           { label: 'Mark it resolved with git add menu.txt', test: (n, s) => (n.merging && !n.conflicts.length) || n.merges > s.merges },
           { label: 'Commit the merge', test: (n, s) => n.merges > s.merges },
@@ -470,14 +470,14 @@ export const units: Unit[] = [
         setup: async t => {
           await unit3Done(t)
           await t.write('menu.txt', PRICEY)
-          await t.run('git commit -am "raise pepperoni and supreme prices"')
+          await t.run('git commit -am "raise cheese and supreme prices"')
           await t.write('catering.txt', CATERING)
           await t.run('git add catering.txt')
           await t.run('git commit -m "add catering info"')
         },
         goals: [
           { label: 'Revert the price commit', test: (n, s) => n.history.length === s.history.length + 1 && /^Revert/.test(n.history[0] ?? '') && n.files['menu.txt'] === MENU_U3 },
-          { label: 'Keep catering.txt and the original commit in history', test: (n, s) => n.history.length > s.history.length && !!n.files['catering.txt'] && n.history.includes('raise pepperoni and supreme prices') },
+          { label: 'Keep catering.txt and the original commit in history', test: (n, s) => n.history.length > s.history.length && !!n.files['catering.txt'] && n.history.includes('raise cheese and supreme prices') },
         ],
       },
       {

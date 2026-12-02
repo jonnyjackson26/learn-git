@@ -59,18 +59,6 @@ not clear about saving.
 
 UI for units 3-5: branch picker on the status bar (create + switch), diff view when you click a changed file in Source Control, and merge / stash / revert / reset. Then teach them in those levels like unit 2 does.
 
-in level 4 or 7 - margarehtia is not spelled right
-
-typed git restore menu.txt in the mesgae pane in source control
-
-
-
-git restoring doesnt make the margahreita go back to 14, its still 1400. bug.
-
-
-
-
-
 
 the .gitignore icon is weird in explorer
 

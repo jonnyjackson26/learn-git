@@ -1,6 +1,6 @@
 # Undo an unwanted edit
 
-Take a look at `menu.txt` — somebody bumped the keyboard and the Margherita now costs **$1400**. Nobody's paying that.
+Take a look at `menu.txt` — somebody bumped the keyboard and the Pepperoni now costs **$1400**. Nobody's paying that.
 
 Source Control shows the file as **M** (modified), because a correct, committed version of it already exists.
 

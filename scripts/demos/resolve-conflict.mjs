@@ -22,14 +22,14 @@ export default async function (d) {
 
   // Select from the "<<<<<<< main" line down to the start of the $16 line, and delete it:
   // that removes the first marker, the $15 version and the ======= marker.
-  await d.drag(await lineStart('<<<<<<<'), await lineStart(/Margherita.*\$16/))
+  await d.drag(await lineStart('<<<<<<<'), await lineStart(/Pepperoni.*\$16/))
   await d.hold(0.5)
   await d.key('Backspace')
   await d.hold(0.6)
 
   // Then the closing ">>>>>>> price-update" marker line.
   const closing = await lineStart('>>>>>>>')
-  const next = await lineStart('Pepperoni')
+  const next = await lineStart('Cheese')
   await d.drag(closing, next, 0.6)
   await d.hold(0.4)
   await d.key('Backspace')
