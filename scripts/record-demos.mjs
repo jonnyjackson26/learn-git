@@ -56,7 +56,7 @@ try {
       const out = join(outDir, `${name}.mp4`)
       const r = spawnSync('ffmpeg', [
         '-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', join(framesDir, '%05d.png'),
-        '-vf', `scale=${OUT_W}:${OUT_H}:flags=lanczos,fade=t=in:st=0:d=0.25,fade=t=out:st=${(secs - 0.35).toFixed(2)}:d=0.35,format=yuv420p`,
+        '-vf', `scale=${OUT_W}:${OUT_H}:flags=lanczos,${d.noFade ? '' : `fade=t=in:st=0:d=0.25,fade=t=out:st=${(secs - 0.35).toFixed(2)}:d=0.35,`}format=yuv420p`,
         '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-tune', 'animation', '-movflags', '+faststart', '-an', out,
       ], { stdio: ['ignore', 'inherit', 'inherit'] })
       if (r.status !== 0) throw new Error('ffmpeg failed')
