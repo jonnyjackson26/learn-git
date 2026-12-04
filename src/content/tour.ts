@@ -4,6 +4,8 @@
  * A stop whose target isn't on screen when the tour starts is skipped. A single "Show me" stop whose target
  * is missing still shows its card, in the middle of the screen.
  */
+import { MOD } from '../platform'
+
 export interface TourStep {
   target: string[]
   title: string
@@ -30,7 +32,7 @@ export const tourSteps: TourStep[] = [
   {
     target: ['.tabs', '.crumbs', '.editor-area'],
     title: 'Editor & tabs',
-    body: 'Files you open show up here as tabs. The Instructions tab is always first and holds the current lesson and its goals. Save edits with Ctrl+S.',
+    body: `Files you open show up here as tabs. The Instructions tab is always first and holds the current lesson and its goals. Save edits with ${MOD}+S.`,
   },
   {
     target: ['.defs-tab'],

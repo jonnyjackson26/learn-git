@@ -14,6 +14,8 @@ import { levels } from './levels'
 
 export type Category = 'ide' | 'concept' | 'command' | 'general'
 
+import { MOD } from '../platform'
+
 export interface Term {
   id: string
   term: string
@@ -49,7 +51,7 @@ export const terms: Term[] = [
   { id: 'status-bar', term: 'Status bar', category: 'ide', spotlight: ['.statusbar'],
     def: 'The thin bar along the bottom of the window. Its left side shows the branch you’re on.' },
   { id: 'save', term: 'Save (unsaved changes)', category: 'ide',
-    def: 'Saving (**Ctrl+S**) writes your edits from the editor into the file. Git only sees saved changes, so while a tab shows a dot (●), git can’t see those edits yet.' },
+    def: `Saving (**${MOD}+S**) writes your edits from the editor into the file. Git only sees saved changes, so while a tab shows a dot (●), git can’t see those edits yet.` },
 
   // ---------- Git concepts ----------
   { id: 'git', term: 'git', category: 'concept',

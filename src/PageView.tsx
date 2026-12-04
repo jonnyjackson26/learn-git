@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { marked } from 'marked'
+import { formatShortcuts } from './platform'
 import { terms } from './content/definitions'
 
 export const START_TOUR_EVENT = 'learn-git:start-tour'
@@ -64,7 +65,7 @@ function TermPopover({ pop, onEnter, onLeave, onClose }: { pop: Pop; onEnter: ()
 
 /** Renders markdown. Content is authored in-repo, so it is trusted. */
 export function Markdown({ body }: { body: string }) {
-  const html = useMemo(() => linkTerms(marked.parse(body, { async: false }) as string), [body])
+  const html = useMemo(() => linkTerms(marked.parse(formatShortcuts(body), { async: false }) as string), [body])
   const ref = useRef<HTMLElement>(null)
   const [pop, setPop] = useState<Pop | null>(null)
   const showT = useRef<number>(), hideT = useRef<number>()

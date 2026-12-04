@@ -5,6 +5,7 @@ import { GraphRow } from './graph'
 import {
   ChevronIcon, FileGlyph, NewFileIcon, NewFolderIcon, RefreshIcon, CheckIcon, PlusIcon, MinusIcon, UndoIcon,
 } from './Icons'
+import { MOD } from './platform'
 
 export interface ExplorerActions {
   open: (p: string) => void
@@ -203,7 +204,7 @@ export function Scm(props: {
       {open && <>
       <div className="scm-input">
         <textarea
-          placeholder={`Message (Ctrl+Enter to commit on "${branch ?? 'HEAD'}")`}
+          placeholder={`Message (${MOD}+Enter to commit on "${branch ?? 'HEAD'}")`}
           value={msg} rows={2}
           onChange={e => setMsg(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit() } }}
