@@ -62,9 +62,23 @@ function TermPopover({ pop, onEnter, onLeave, onClose }: { pop: Pop; onEnter: ()
   )
 }
 
+const isMac =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPod|iPhone|iPad/i.test(navigator.platform ?? '')
+
+function adaptTerminalTips(text: string): string {
+  if (!isMac) return text
+  return text
+    .replace(
+      "(**Ctrl+C** doesn't copy in a terminal: it cancels whatever you're typing.)",
+      "(**Ctrl+C** cancels whatever you're typing; use **Cmd+C** or select text to copy.)",
+    )
+    .replace('**Ctrl+V**', '**Cmd+V**')
+}
+
 /** Renders markdown. Content is authored in-repo, so it is trusted. */
 export function Markdown({ body }: { body: string }) {
-  const html = useMemo(() => linkTerms(marked.parse(body, { async: false }) as string), [body])
+  const html = useMemo(() => linkTerms(marked.parse(adaptTerminalTips(body), { async: false }) as string), [body])
   const ref = useRef<HTMLElement>(null)
   const [pop, setPop] = useState<Pop | null>(null)
   const showT = useRef<number>(), hideT = useRef<number>()

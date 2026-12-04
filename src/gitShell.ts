@@ -1,6 +1,12 @@
 import git from 'isomorphic-git'
 import { lfs, pfs, ROOT, join } from './fs'
 
+const isMac =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPod|iPhone|iPad/i.test(navigator.platform ?? '')
+const copyHint = isMac ? 'Cmd+C' : 'Ctrl+Shift+C'
+const pasteHint = isMac ? 'Cmd+V' : 'Ctrl+V'
+
 const fs = lfs
 const dir = ROOT
 
@@ -51,7 +57,7 @@ export const HELP = `This is the terminal. Type a command and press Enter to run
   ${c.cmd('git help')}   list every git command
 
 Tips
-  Copy: select text (or Ctrl+Shift+C)    Paste: Ctrl+V or right-click
+  Copy: select text (or ${copyHint})    Paste: ${pasteHint} or right-click
   Ctrl+C cancels what you're typing
   Scroll up to see earlier output
 
@@ -77,7 +83,7 @@ export const GIT_HELP = `Every git command this terminal understands (they all r
   tour  -  show me around the screen
   continue (or c)  -  go to the next level once its goals are met
 
-  Copy: select text (or Ctrl+Shift+C)    Paste: Ctrl+V or right-click
+  Copy: select text (or ${copyHint})    Paste: ${pasteHint} or right-click
   Ctrl+C cancels the current line`
 
 export async function author() {

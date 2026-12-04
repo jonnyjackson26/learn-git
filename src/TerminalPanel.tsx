@@ -5,6 +5,10 @@ import { SerializeAddon } from '@xterm/addon-serialize'
 import { HELP, GIT_COMMANDS, cmdStyle as k, runGit, tokenize, currentBranch, isRepo } from './gitShell'
 import { termTheme, Theme } from './themes'
 
+const isMac =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPod|iPhone|iPad/i.test(navigator.platform ?? '')
+
 interface Props {
   theme: Theme
   visible: boolean
@@ -282,7 +286,10 @@ export default function TerminalPanel({ theme, visible, height, onFsChange, clea
             ? 'No worries, your selected text was already copied when you selected it.'
             : 'It stops whatever you were typing, which is handy when you want to start over.'}
         </p>
-        <p><b>Copy:</b> select text with your mouse. <b>Paste:</b> Ctrl+V or right-click.</p>
+        <p>
+          <b>Copy:</b> {isMac ? 'Cmd+C or select text.' : 'select text with your mouse.'}{' '}
+          <b>Paste:</b> {isMac ? 'Cmd+V' : 'Ctrl+V'} or right-click.
+        </p>
       </div>
     )}
   </>
