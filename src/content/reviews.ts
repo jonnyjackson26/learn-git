@@ -13,6 +13,7 @@
  */
 import type { Goal, Hint, LevelDef, SetupTools } from './levels'
 import type { Snapshot } from '../snapshot'
+import { MOD } from '../platform'
 
 const hint = (text: string, lesson: string): Hint => ({ text, lesson })
 /** a command matching `re` worked, and was typed during this step's turn (or from `from`, if later) */
@@ -62,7 +63,7 @@ const commitNewFileOn = (branch: string, file: string): Goal => ({
   test: n => n.branch === branch && n.committed.includes(file) && log(n, branch).length > log(n, 'main').length,
   hint: n => {
     if (n.branch !== branch) return hint(`You're on ${n.branch ?? 'a commit'}. Switch to ${branch} first, so the commit goes there.`, 'branch-commit')
-    if (n.files[file] === undefined) return hint(`Create a new file named ${file}: right-click in the Explorer, choose New File, type anything in it, and save (Ctrl+S).`, 'gitignore')
+    if (n.files[file] === undefined) return hint(`Create a new file named ${file}: right-click in the Explorer, choose New File, type anything in it, and save (${MOD}+S).`, 'gitignore')
     if (n.committed.includes(file) && !n.staged.includes(file) && !n.unstaged.includes(file))
       return hint(`${file} was committed on main, not on ${branch}. Change something in ${file}, save, and commit it here on ${branch}.`, 'branch-commit')
     return stageThenCommit(file, 'branch-commit')(n)
@@ -142,8 +143,8 @@ export const review2: LevelDef = {
       label: 'Add secret-salsa.txt to a .gitignore file and save it',
       test: n => (n.files['.gitignore'] ?? '').split(/\r?\n/).map(l => l.trim()).includes('secret-salsa.txt'),
       hint: n => n.files['.gitignore'] === undefined
-        ? hint('Create a new file named .gitignore: right-click in the Explorer, choose New File. Write secret-salsa.txt on its own line, then save (Ctrl+S).', 'gitignore')
-        : hint('.gitignore exists, but secret-salsa.txt isn\'t listed in it yet. Add the name on its own line, spelled exactly the same, and save (Ctrl+S).', 'gitignore'),
+        ? hint(`Create a new file named .gitignore: right-click in the Explorer, choose New File. Write secret-salsa.txt on its own line, then save (${MOD}+S).`, 'gitignore')
+        : hint(`.gitignore exists, but secret-salsa.txt isn't listed in it yet. Add the name on its own line, spelled exactly the same, and save (${MOD}+S).`, 'gitignore'),
     },
     {
       label: 'Commit .gitignore, README.md, menu.txt and hours.txt (but not secret-salsa.txt)',
@@ -159,7 +160,7 @@ export const review2: LevelDef = {
     {
       label: 'In menu.txt, change the Chicken Burrito price from $10 to $11 and save',
       test: burrito11,
-      hint: hint('Open menu.txt from the Explorer, change $10 to $11 on the Chicken Burrito line, and save (Ctrl+S).', 'edit-committed'),
+      hint: hint(`Open menu.txt from the Explorer, change $10 to $11 on the Chicken Burrito line, and save (${MOD}+S).`, 'edit-committed'),
     },
     {
       label: 'Commit the new price',

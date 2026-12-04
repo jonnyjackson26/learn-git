@@ -26,6 +26,7 @@ import { Snapshot, addCommands, takeSnapshot } from './snapshot'
 import { Explorer, GitMark, GraphPane, Scm } from './Sidebar'
 import { ContextMenu, MenuEntry, Modal, QuickInput, QuickState } from './Overlays'
 import { BranchIcon, PaletteIcon, RedoIcon, UndoIcon, CloseIcon, DotIcon, FileGlyph, FilesIcon, GearIcon, GitHubIcon } from './Icons'
+import { ALT, MOD } from './platform'
 
 for (const t of themes) if (t.monacoDef) monaco.editor.defineTheme(t.monaco, t.monacoDef)
 
@@ -638,7 +639,7 @@ export default function App() {
 
   const commands = (): { label: string; detail?: string; run: () => void }[] => [
     { label: 'Preferences: Color Theme', run: pickTheme },
-    { label: 'View: Toggle Sidebar', detail: 'Ctrl+B', run: toggleSidebar },
+    { label: 'View: Toggle Sidebar', detail: `${MOD}+B`, run: toggleSidebar },
     { label: 'Help: Take IDE Tour', run: () => startTour() },
     { label: 'Level: Select Level...', run: () => setQuick({
       placeholder: 'Go to level',
@@ -646,9 +647,9 @@ export default function App() {
     }) },
     { label: 'File: New File...', run: () => newFile(ROOT) },
     { label: 'File: New Folder...', run: () => newFolder(ROOT) },
-    { label: 'File: Save', detail: 'Ctrl+S', run: () => saveFile(active) },
+    { label: 'File: Save', detail: `${MOD}+S`, run: () => saveFile(active) },
     { label: 'File: Save All', run: saveAll },
-    { label: 'File: Close Editor', detail: 'Ctrl+W', run: () => active && userClose([active]) },
+    { label: 'File: Close Editor', detail: `${MOD}+${ALT}+W`, run: () => active && userClose([active]) },
     { label: 'File: Upload Files...', run: () => fileInput.current?.click() },
     { label: 'Terminal: Clear', run: () => termApi.current?.clear() },
     { label: 'Git: Initialize Repository', run: scmInit },
@@ -731,16 +732,16 @@ export default function App() {
       { label: 'New File...', run: () => newFile(ROOT) },
       { label: 'New Folder...', run: () => newFolder(ROOT) },
       { sep: true },
-      { label: 'Save', shortcut: 'Ctrl+S', run: () => saveFile(active), disabled: !active },
-      { label: 'Save All', shortcut: 'Ctrl+Shift+S', run: saveAll },
+      { label: 'Save', shortcut: `${MOD}+S`, run: () => saveFile(active), disabled: !active },
+      { label: 'Save All', shortcut: `${MOD}+Shift+S`, run: saveAll },
       { sep: true },
       { label: 'Upload Files...', run: () => fileInput.current?.click() },
-      { label: 'Close Editor', shortcut: 'Ctrl+Alt+W', run: () => active && userClose([active]), disabled: !active },
+      { label: 'Close Editor', shortcut: `${MOD}+${ALT}+W`, run: () => active && userClose([active]), disabled: !active },
     ],
     View: [
-      { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P', run: palette },
+      { label: 'Command Palette...', shortcut: `${MOD}+Shift+P`, run: palette },
       { sep: true },
-      { label: 'Toggle Sidebar', shortcut: 'Ctrl+B', run: toggleSidebar },
+      { label: 'Toggle Sidebar', shortcut: `${MOD}+B`, run: toggleSidebar },
       { sep: true },
       { label: 'Color Theme...', run: pickTheme },
       { sep: true },
@@ -794,7 +795,7 @@ export default function App() {
       <div className="main">
         <div className="activitybar">
           <div className="ab-top">
-            <button className={'ab' + (sidebar ? ' on' : '')} title="Files & Source Control (Ctrl+B)" onClick={toggleSidebar}>
+            <button className={'ab' + (sidebar ? ' on' : '')} title={`Files & Source Control (${MOD}+B)`} onClick={toggleSidebar}>
               <FilesIcon />{changeCount > 0 && <span className="ab-badge">{changeCount}</span>}
             </button>
           </div>
